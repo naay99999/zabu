@@ -22,6 +22,17 @@ import Testing
         live.update("ที่")
         #expect(live == LiveText(settled: "", tentative: "ที่"))
     }
+    @Test func endKeepsRecentWordsAndMovesInSteps() {
+        let short = LiveText(settled: "ช่วยแก้", tentative: " bug")
+        #expect(short.end(keeping: 300, step: 200) == short)
+        let long = LiveText(settled: String(repeating: "ก", count: 700), tentative: "ขข")
+        #expect(long.end(keeping: 300, step: 200) == LiveText(settled: String(repeating: "ก", count: 300), tentative: "ขข"))
+        // The start stays put while words are added, so the lines do not shift on every update.
+        let more = LiveText(settled: String(repeating: "ก", count: 750), tentative: "")
+        #expect(more.end(keeping: 300, step: 200).settled.count == 350)
+        // Even when nothing has settled.
+        #expect(LiveText(tentative: String(repeating: "ก", count: 900)).end(keeping: 300, step: 200).tentative.count == 300)
+    }
     @Test func positionsStayInsideTheScreen() throws {
         #expect(BarPosition(x: -1, y: 3) == BarPosition(x: 0, y: 1))
         #expect(BarPosition(x: .nan, y: 0) == BarPosition(x: 0.5, y: 0))

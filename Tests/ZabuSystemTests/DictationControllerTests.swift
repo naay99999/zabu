@@ -21,9 +21,11 @@ private actor FakeEngine: TranscriptionEngine {
     }
     private(set) var previews: [Int] = []
     var previewText: [String] = []
-    func willPreview(_ text: [String]) { previewText = text }
+    private var failingPreviews: Set<Int> = []
+    func willPreview(_ text: [String], failing: Set<Int> = []) { (previewText, failingPreviews) = (text, failing) }
     func preview(_ samples: [Float]) async throws -> String {
         previews.append(samples.count)
+        if failingPreviews.contains(previews.count) { throw Failure() }
         return previewText.count > 1 ? previewText.removeFirst() : previewText.first ?? ""
     }
     func answer(_ result: Result<String, any Error>) async {
@@ -310,7 +312,32 @@ private actor FakeEngine: TranscriptionEngine {
         #expect(c.activity == .listening(handsFree: false))
         world.time += 1
         c.release()
-        #expect(c.activity == .notice("คัดลอกข้อความไว้แล้ว กด ⌘V เพื่อวาง"))
+        #expect(c.activity == .transcribing)
+        await engine.answer(.success(""))
+        await c.work?.value
+        // The first text is only on the clipboard, so the silent second try must not hide that.
+        #expect(c.activity == .notice("ไม่ได้ยินเสียงพูด\nคัดลอกข้อความไว้แล้ว กด ⌘V เพื่อวาง"))
+    }
+
+    @Test func aFailedRoundKeepsTheTextOnScreen() async {
+        await engine.willPreview(["สวัสดี"], failing: [3, 4, 5, 6])
+        let c = await makeController()
+        c.press()
+        await wait { await engine.previews.count >= 3 }
+        for _ in 0..<5 {
+            #expect(!c.liveText.isEmpty)
+            try? await Task.sleep(for: .milliseconds(2))
+        }
+        c.cancel()
+    }
+
+    @Test func noLiveTextWhenTheBarIsHidden() async {
+        world.settings.showsCharacter = false
+        let c = await makeController()
+        c.press()
+        try? await Task.sleep(for: .milliseconds(40))
+        c.cancel()
+        #expect(await engine.previews.isEmpty)
     }
 
     @Test func emptyTranscriptIsNotInserted() async {

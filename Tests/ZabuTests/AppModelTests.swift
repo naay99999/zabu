@@ -1,4 +1,5 @@
-import Foundation
+import AppKit
+import SwiftUI
 import Testing
 import ZabuCore
 import ZabuSystem
@@ -6,9 +7,10 @@ import ZabuSystem
 
 @MainActor private final class FakeLoginItem: LoginItem {
     var status = LoginItemStatus.off
-    var fails = false
+    var fails = false, needsApproval = false
     func set(_ on: Bool) throws {
-        if fails { throw CocoaError(.featureUnsupported) }
+        if needsApproval { status = .needsApproval }
+        if fails || needsApproval { throw CocoaError(.featureUnsupported) }
         status = on ? .on : .off
     }
 }
@@ -37,6 +39,28 @@ import ZabuSystem
         model.setOpensAtLogin(false)
         // Shows what the system says, not what was asked for.
         #expect(model.loginItemStatus == .on && model.loginItemFailed)
+    }
+    @Test func waitingForApprovalIsNotAFailure() {
+        let model = AppModel(folder: folder, loginItem: login)
+        login.needsApproval = true
+        model.setOpensAtLogin(true)
+        #expect(model.loginItemStatus == .needsApproval && !model.loginItemFailed)
+    }
+    @Test func sampleBarCanBeDraggedWithoutActivatingTheApp() throws {
+        let view = NSHostingView(rootView: SampleBar(done: {}, cancel: {}))
+        view.frame.size = view.fittingSize
+        view.layoutSubtreeIfNeeded()
+        // The bar is in a window that never becomes key, so every click on it is a first click.
+        for x in [0.15, 0.4, 0.9] {
+            let point = NSPoint(x: view.frame.width * x, y: view.frame.midY)
+            let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: true)
+            window.isReleasedWhenClosed = false
+            window.contentView = view
+            let event = try #require(NSEvent.mouseEvent(
+                with: .leftMouseDown, location: point, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+            #expect(view.acceptsFirstMouse(for: event), "at \(x)")
+        }
     }
     @Test func noticesALoginItemChangedInSystemSettings() {
         let model = AppModel(folder: folder, loginItem: login)

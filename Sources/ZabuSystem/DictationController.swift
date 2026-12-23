@@ -43,7 +43,7 @@ extension TextInserter: TextInserting {}
     private var machine = DictationMachine()
     private var model = Model.notLoaded
     private var notice: String?
-    /// Kept back, because it would hide that the microphone is on.
+    /// About an earlier dictation, kept back until the current one is over.
     @ObservationIgnored private var lateNotice: String?
     /// Kept in memory only.
     public private(set) var lastTranscript: String?
@@ -79,13 +79,6 @@ extension TextInserter: TextInserting {}
     }
 
     public var isActive: Bool { machine.state != .idle }
-
-    private var isRecording: Bool {
-        switch machine.state {
-        case .held, .latched: true
-        case .idle, .transcribing: false
-        }
-    }
 
     public var status: Status {
         if let notice { return .notice(notice) }
@@ -176,7 +169,7 @@ extension TextInserter: TextInserting {}
             case .notLoaded, .loaded: show("ยังตั้งค่าไม่เสร็จ เปิด Zabu จาก menu bar")
             }
         }
-        if !isRecording, let late = lateNotice {
+        if !isActive, let late = lateNotice {
             lateNotice = nil
             show(late)
         }
@@ -196,16 +189,16 @@ extension TextInserter: TextInserting {}
             show(Self.microphoneFailed)
             return
         }
-        if settings().showsLiveText { startLiveText() }
+        let settings = settings()
+        // Nobody would see it with the bar hidden.
+        if settings.showsCharacter, settings.showsLiveText { startLiveText() }
     }
 
     private func startLiveText() {
         let transcriber = LiveTranscriber(
             engine: engine, interval: liveInterval, audio: { [recorder] in recorder.samples(from: $0) },
-            show: { [weak self] in
-                guard let self else { return }
-                liveText.update(cleaned($0).text)
-            })
+            clean: { [weak self] in self?.cleaned($0).text ?? "" },
+            show: { [weak self] in self?.liveText.update($0) })
         live = Task { await transcriber.run() }
     }
 
@@ -246,7 +239,8 @@ extension TextInserter: TextInserting {}
                 finish(run)
                 logger.info("Transcribed \(Double(samples.count) / 16000, format: .fixed(precision: 1)) s of audio in \(self.now() - started, format: .fixed(precision: 3)) s")
                 if case .clipboardOnly = await inserter.insert(text, targetPID: target) {
-                    show("คัดลอกข้อความไว้แล้ว กด ⌘V เพื่อวาง")
+                    let message = "คัดลอกข้อความไว้แล้ว กด ⌘V เพื่อวาง"
+                    if isActive { lateNotice = message } else { show(message) }
                 }
             } catch {
                 guard run == self.run else { return }
@@ -258,8 +252,10 @@ extension TextInserter: TextInserting {}
 
     private func finish(_ run: Int, notice: String? = nil) {
         guard run == self.run else { return }
+        let notices = [notice, lateNotice].compactMap(\.self)
+        lateNotice = nil
         handle(.finished)
-        if let notice { show(notice) }
+        if !notices.isEmpty { show(notices.joined(separator: "\n")) }
     }
 
     private func cleaned(_ raw: String) -> (text: String, replacements: [Correction]) {
@@ -273,10 +269,6 @@ extension TextInserter: TextInserting {}
     }
 
     private func show(_ message: String) {
-        guard !isRecording else {
-            lateNotice = message
-            return
-        }
         clearNotice()
         notice = message
         onNotice?(message)

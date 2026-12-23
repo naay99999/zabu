@@ -18,10 +18,11 @@ public enum Shortcut {
         (.control, controlKey, "⌃"), (.option, optionKey, "⌥"), (.shift, shiftKey, "⇧"), (.command, cmdKey, "⌘"),
     ]
 
-    /// Returns nil for keys that would get in the way of typing or of app shortcuts such as ⌘V, and for Esc, which
-    /// cancels a dictation.
+    /// Returns nil for keys that would get in the way of typing or of app shortcuts such as ⌘V and ⌃C, and for
+    /// Esc, which cancels a dictation.
     public static func hotkey(keyCode: UInt16, modifiers: NSEvent.ModifierFlags) -> Hotkey? {
-        let hasModifier = !modifiers.isDisjoint(with: [.control, .option])
+        let hasModifier = modifiers.contains(.option)
+            || modifiers.contains(.control) && !modifiers.isDisjoint(with: [.shift, .command])
         guard keyCode != UInt16(kVK_Escape), hasModifier || functionKeys[Int(keyCode)] != nil else { return nil }
         let carbon = modifierKeys.filter { modifiers.contains($0.flag) }.reduce(0) { $0 | $1.carbon }
         return .combo(keyCode: UInt32(keyCode), carbonModifiers: UInt32(carbon))

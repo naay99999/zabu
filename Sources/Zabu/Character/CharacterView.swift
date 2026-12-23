@@ -58,7 +58,11 @@ struct StatusBar: View {
             if presentation.showsLevel {
                 LevelBars(level: level).animation(.easeOut(duration: 0.08), value: level)
             }
-            BarText(text: presentation.live ?? LiveText(settled: presentation.message), hint: presentation.hint).equatable()
+            // Two lines are visible, so there is no need to lay out a whole speech.
+            BarText(
+                text: (presentation.live ?? LiveText(settled: presentation.message)).end(keeping: 300, step: 200),
+                hint: presentation.hint
+            ).equatable()
         }
         .padding(EdgeInsets(top: 7, leading: 10, bottom: 7, trailing: 18))
         .frame(minHeight: 52)

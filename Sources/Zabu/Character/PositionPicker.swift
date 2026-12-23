@@ -5,8 +5,10 @@ import ZabuSystem
 /// A sample bar the user drags to where the real one should appear.
 @MainActor final class PositionPicker {
     private var panel: NSPanel?
+    private var ownerCloses: (any NSObjectProtocol)?
 
-    func show(at position: BarPosition, done: @escaping (BarPosition) -> Void) {
+    /// Closes together with `owner`.
+    func show(at position: BarPosition, owner: NSWindow? = nil, done: @escaping (BarPosition) -> Void) {
         close()
         let view = NSHostingView(rootView: SampleBar { [weak self] in
             if let panel = self?.panel, let screen = panel.screen ?? NSScreen.main {
@@ -30,9 +32,16 @@ import ZabuSystem
         }
         panel.orderFrontRegardless()
         self.panel = panel
+        if let owner {
+            ownerCloses = NotificationCenter.default.addObserver(
+                forName: NSWindow.willCloseNotification, object: owner, queue: .main
+            ) { [weak self] _ in MainActor.assumeIsolated { self?.close() } }
+        }
     }
 
     func close() {
+        if let ownerCloses { NotificationCenter.default.removeObserver(ownerCloses) }
+        ownerCloses = nil
         panel?.close()
         panel = nil
     }
@@ -54,6 +63,8 @@ struct SampleBar: View {
         .zabuGlass()
         .contentShape(.rect)
         .gesture(WindowDragGesture())
+        // Its window never becomes key, so without this the first click, which is every click, is ignored.
+        .allowsWindowActivationEvents(true)
         .fixedSize()
         .padding(CharacterView.margin)
     }

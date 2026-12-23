@@ -18,6 +18,9 @@ import ZabuCore
         // ⌘V would stop paste from working everywhere, including Zabu's own.
         #expect(Shortcut.hotkey(keyCode: UInt16(kVK_ANSI_V), modifiers: [.command]) == nil)
         #expect(Shortcut.hotkey(keyCode: UInt16(kVK_ANSI_Z), modifiers: [.command, .shift]) == nil)
+        // ⌃C stops a program in Terminal.
+        #expect(Shortcut.hotkey(keyCode: UInt16(kVK_ANSI_C), modifiers: [.control]) == nil)
+        #expect(Shortcut.hotkey(keyCode: UInt16(kVK_ANSI_C), modifiers: [.control, .shift]) != nil)
         #expect(Shortcut.hotkey(keyCode: UInt16(kVK_ANSI_V), modifiers: [.command, .option]) != nil)
         #expect(Shortcut.hotkey(keyCode: UInt16(kVK_F6), modifiers: [.command]) != nil)
     }

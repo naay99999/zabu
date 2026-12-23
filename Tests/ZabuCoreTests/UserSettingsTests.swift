@@ -61,6 +61,13 @@ import Testing
         #expect(s.showsCharacter && s.movesWithVoice && s.showsLiveText && s.barPosition == .bottom)
         #expect(s.vocabulary == [.init(term: "Stripe", aliases: ["skype"])])
     }
+    @Test func aBadPositionDoesNotLoseTaughtWords() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(#"{"barPosition":{"x":"left"},"vocabulary":[{"term":"Stripe","aliases":["skype"]}]}"#.utf8).write(to: url)
+        let s = SettingsStore(url: url).load()
+        #expect(s.barPosition == .bottom && s.vocabulary.count == 1)
+    }
     @Test func characterSwitchesAreSaved() throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         var s = UserSettings()

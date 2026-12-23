@@ -12,6 +12,15 @@ public struct LiveText: Sendable, Equatable {
 
     public var isEmpty: Bool { settled.isEmpty && tentative.isEmpty }
 
+    /// The newest words only. The start moves in steps, so lines on screen do not shift on every update.
+    public func end(keeping count: Int, step: Int) -> LiveText {
+        let extra = settled.count + tentative.count - count
+        guard extra > 0 else { return self }
+        let cut = extra / step * step
+        return LiveText(
+            settled: String(settled.dropFirst(cut)), tentative: String(tentative.dropFirst(max(0, cut - settled.count))))
+    }
+
     /// Takes the whole text heard so far.
     public mutating func update(_ text: String) {
         // Comparing characters, not code points, keeps Thai vowels and tone marks with their consonant.

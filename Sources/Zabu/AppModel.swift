@@ -67,7 +67,11 @@ import ZabuSystem
         hotkeys.onRelease = { [controller] in controller.release(at: $0) }
         hotkeys.onEscape = { [controller] in controller.cancel() }
         hotkeys.onFnChord = { [controller] in controller.usedInShortcut() }
-        controller.onActivityChange = { [hotkeys] in hotkeys.setEscapeEnabled($0) }
+        controller.onActivityChange = { [hotkeys, positionPicker] isActive in
+            hotkeys.setEscapeEnabled(isActive)
+            // The real bar takes over from the sample.
+            if isActive { positionPicker.close() }
+        }
         controller.onNotice = { CharacterPanel.announce($0) }
         applyBarSettings()
         character.prepare()
@@ -87,7 +91,7 @@ import ZabuSystem
 
     /// Lets the user drag a sample bar to where it should appear.
     func pickBarPosition() {
-        positionPicker.show(at: settings.barPosition) { [weak self] position in
+        positionPicker.show(at: settings.barPosition, owner: NSApp.keyWindow) { [weak self] position in
             self?.update { $0.barPosition = position }
         }
     }
@@ -109,6 +113,7 @@ import ZabuSystem
     func shutDown() {
         controller.cancel()
         remapper.restore()
+        if settingsNotSaved { try? settingsStore.save(settings) }
     }
 
     func update(_ change: (inout UserSettings) -> Void) {
@@ -177,17 +182,15 @@ import ZabuSystem
     // MARK: Login
 
     func setOpensAtLogin(_ on: Bool) {
-        do {
-            try loginItem.set(on)
-            loginItemFailed = false
-        } catch {
-            loginItemFailed = true
-        }
+        // Registering also throws when only the user's approval is missing, so the status decides what went wrong.
+        try? loginItem.set(on)
         refreshLoginItem()
+        loginItemFailed = on ? loginItemStatus == .off : loginItemStatus != .off
     }
 
     func refreshLoginItem() {
         loginItemStatus = loginItem.status
+        loginItemFailed = false
     }
 
     // MARK: Permissions
