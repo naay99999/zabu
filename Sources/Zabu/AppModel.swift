@@ -28,6 +28,7 @@ import ZabuSystem
     @ObservationIgnored private let engine: VisaiEngine
     @ObservationIgnored private let recorder = AudioRecorder()
     @ObservationIgnored private let character: CharacterPanel
+    @ObservationIgnored private let positionPicker = PositionPicker()
     @ObservationIgnored private let hotkeys = HotkeyCenter()
     @ObservationIgnored private let remapper = KeyRemapper()
     @ObservationIgnored private var downloadTask: Task<Void, Never>?
@@ -60,15 +61,27 @@ import ZabuSystem
         hotkeys.onFnChord = { [controller] in controller.usedInShortcut() }
         controller.onActivityChange = { [hotkeys] in hotkeys.setEscapeEnabled($0) }
         controller.onNotice = { CharacterPanel.announce($0) }
+        applyBarSettings()
         character.prepare()
         character.follow { [weak self] in self?.presentation }
     }
 
     private var presentation: Presentation? {
-        character.stage.movesWithVoice = settings.movesWithVoice
-        return .on(
+        .on(
             controller.activity, keyName: Shortcut.shortName(of: settings.hotkey),
-            showsCharacter: settings.showsCharacter)
+            showsCharacter: settings.showsCharacter, live: controller.liveText)
+    }
+
+    private func applyBarSettings() {
+        character.stage.movesWithVoice = settings.movesWithVoice
+        character.position = settings.barPosition
+    }
+
+    /// Lets the user drag a sample bar to where it should appear.
+    func pickBarPosition() {
+        positionPicker.show(at: settings.barPosition) { [weak self] position in
+            self?.update { $0.barPosition = position }
+        }
     }
 
     private final class SettingsBox {
@@ -97,6 +110,7 @@ import ZabuSystem
         let modeChanged = updated.mode != settings.mode
         settings = updated
         settingsBox.value = updated
+        applyBarSettings()
         try? settingsStore.save(updated)
         if modeChanged { Task { [engine] in await engine.setMode(updated.mode) } }
     }

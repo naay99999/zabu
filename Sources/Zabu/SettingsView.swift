@@ -27,6 +27,24 @@ private struct GeneralSettings: View {
                     Text("แสดงซาบูตอนฟัง")
                     Text("การแจ้งปัญหายังขึ้นเสมอ แม้ปิดซาบูไว้")
                 }
+                LabeledContent {
+                    VStack(alignment: .trailing, spacing: 8) {
+                        PositionGrid(position: model.settings.barPosition) { position in
+                            model.update { $0.barPosition = position }
+                        }
+                        Button("ลากวางเอง…") { model.pickBarPosition() }
+                    }
+                } label: {
+                    Text("ตำแหน่งบนจอ")
+                    Text(model.settings.barPosition.name)
+                }
+                Toggle(isOn: Binding(
+                    get: { model.settings.showsLiveText }, set: { on in model.update { $0.showsLiveText = on } })
+                ) {
+                    Text("ข้อความสดระหว่างพูด")
+                    Text("เป็นฉบับร่าง ข้อความที่วางจริงแม่นกว่า")
+                }
+                .disabled(!model.settings.showsCharacter)
                 Toggle("ขยับตามเสียง", isOn: Binding(
                     get: { model.settings.movesWithVoice }, set: { on in model.update { $0.movesWithVoice = on } }))
                 .disabled(!model.settings.showsCharacter)

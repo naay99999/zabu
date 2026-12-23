@@ -29,17 +29,6 @@ import ZabuSystem
         #expect(Set(heads.map(pixels)).count == Pose.allCases.count)
         #expect(heads.allSatisfy(edgeIsClear))
     }
-    @Test(arguments: Pose.allCases) func dogFitsAtAnyLength(pose: Pose) throws {
-        for length in [0, 60, 400] as [CGFloat] {
-            let dog = try bitmap(ZabuDog(pose, earLift: 1, bodyLength: length) { Text("x") })
-            #expect(edgeIsClear(dog))
-        }
-    }
-    @Test func dogIsAsLongAsItsBody() throws {
-        let short = try bitmap(ZabuDog(.writing, bodyLength: 100) { EmptyView() })
-        let long = try bitmap(ZabuDog(.writing, bodyLength: 250) { EmptyView() })
-        #expect(long.pixelsWide - short.pixelsWide == 150)
-    }
     @Test func menuBarIconsAreDistinctTemplates() throws {
         let icons = [DictationController.Status.ready, .listening, .transcribing, .notice("x")].map(MenuBarIcon.image)
         #expect(icons.allSatisfy { $0.isTemplate && $0.size.height == 20 && $0.size.width > 24 })

@@ -43,29 +43,6 @@ enum ZabuShapes {
             for x in x { path.addEllipse(in: CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)) }
         }
     }
-
-    /// How far the body and tail sit below their own coordinates, so the head stands clear of the legs.
-    static let bodyDrop: CGFloat = 36
-
-    /// The body with both legs, ending at `end`.
-    static func body(end e: CGFloat) -> Path {
-        Path(svg: """
-            M\(e - 46) 114 H126 C108 114 100 130 100 150 V186 C100 204 100 214 90 217 C78 219 79 234 92 234 \
-            H126 C136 234 138 226 138 216 V204 \
-            H\(e - 74) C\(e - 70) 212 \(e - 72) 216 \(e - 78) 217 C\(e - 90) 219 \(e - 89) 234 \(e - 76) 234 \
-            H\(e - 46) C\(e - 36) 234 \(e - 34) 226 \(e - 34) 216 C\(e - 32) 204 \(e) 194 \(e) 158 \
-            C\(e) 128 \(e - 18) 114 \(e - 46) 114 Z
-            """)
-    }
-
-    static func tail(_ pose: Pose, end e: CGFloat) -> Path {
-        switch pose {
-        case .listening, .greeting: Path(svg: "M\(e - 14) 136 C\(e + 16) 122 \(e + 24) 88 \(e + 14) 58")
-        case .writing: Path(svg: "M\(e - 14) 138 C\(e + 18) 134 \(e + 34) 118 \(e + 40) 102")
-        case .problem: Path(svg: "M\(e - 12) 158 C\(e + 16) 164 \(e + 22) 188 \(e + 16) 208")
-        case .ready: Path(svg: "M\(e - 14) 138 C\(e + 16) 130 \(e + 30) 104 \(e + 30) 82")
-        }
-    }
 }
 
 extension Path {

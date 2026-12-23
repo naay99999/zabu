@@ -56,6 +56,14 @@ public actor VisaiEngine: TranscriptionEngine {
     }
 
     public func transcribe(_ samples: [Float]) async throws -> String {
+        try await transcribe(samples, mode: mode)
+    }
+
+    public func preview(_ samples: [Float]) async throws -> String {
+        try await transcribe(samples, mode: .fast)
+    }
+
+    private func transcribe(_ samples: [Float], mode: EngineMode) async throws -> String {
         try Task.checkCancellation()
         try await prepare()
         guard let loaded else { return "" }

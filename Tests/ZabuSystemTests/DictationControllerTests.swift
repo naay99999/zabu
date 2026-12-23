@@ -19,6 +19,13 @@ private actor FakeEngine: TranscriptionEngine {
         calls += 1
         return try await withCheckedThrowingContinuation { waiting.append($0) }
     }
+    private(set) var previews: [Int] = []
+    var previewText: [String] = []
+    func willPreview(_ text: [String]) { previewText = text }
+    func preview(_ samples: [Float]) async throws -> String {
+        previews.append(samples.count)
+        return previewText.count > 1 ? previewText.removeFirst() : previewText.first ?? ""
+    }
     func answer(_ result: Result<String, any Error>) async {
         while waiting.isEmpty { await Task.yield() }
         waiting.removeFirst().resume(with: result)
@@ -34,6 +41,7 @@ private actor FakeEngine: TranscriptionEngine {
     func stop() throws -> [Float] { if let stopError { throw stopError }; return samples }
     func discard() { discards += 1 }
     func level() -> Float { 0.7 }
+    func samples(from start: Int) -> [Float] { Array(samples.dropFirst(start)) }
 }
 
 @MainActor private final class FakeInserter: TextInserting {
@@ -55,7 +63,8 @@ private actor FakeEngine: TranscriptionEngine {
     private func makeController(engine: FakeEngine? = nil) async -> DictationController {
         let controller = DictationController(
             engine: engine ?? self.engine, recorder: recorder, inserter: inserter,
-            settings: { [world] in world.settings }, frontmostPID: { [world] in world.pid }, now: { [world] in world.time })
+            settings: { [world] in world.settings }, frontmostPID: { [world] in world.pid }, now: { [world] in world.time },
+            liveInterval: .milliseconds(5))
         await controller.load()
         return controller
     }
@@ -172,6 +181,66 @@ private actor FakeEngine: TranscriptionEngine {
         await engine.answer(.success("ก"))
         await c.work?.value
         #expect(c.activity == .idle)
+    }
+
+    private func wait(until done: () async -> Bool) async {
+        for _ in 0..<400 where await !done() { try? await Task.sleep(for: .milliseconds(5)) }
+    }
+
+    @Test func showsTextWhileSpeakingAndInsertsTheFinalText() async {
+        await engine.willPreview(["คอมมิต", "คอมมิต แล้ว"])
+        let c = await makeController()
+        c.press()
+        await wait { c.liveText.settled == "commit แล้ว" }
+        // The same clean-up as the final text.
+        #expect(c.liveText == LiveText(settled: "commit แล้ว", tentative: ""))
+        world.time += 1
+        c.release()
+        #expect(c.liveText.isEmpty)
+        await engine.answer(.success("ข้อความจริง"))
+        await c.work?.value
+        #expect(inserter.inserted.map(\.text) == ["ข้อความจริง"] && c.liveText.isEmpty)
+    }
+
+    @Test func cancellingClearsLiveText() async {
+        await engine.willPreview(["ลับ"])
+        let c = await makeController()
+        c.press()
+        await wait { !c.liveText.isEmpty }
+        c.cancel()
+        #expect(c.liveText.isEmpty)
+        let count = await engine.previews.count
+        try? await Task.sleep(for: .milliseconds(40))
+        #expect(c.liveText.isEmpty)
+        #expect(await engine.previews.count <= count + 1)
+    }
+
+    @Test func liveTextCanBeTurnedOffAndSkipsSilence() async {
+        await engine.willPreview(["x"])
+        world.settings.showsLiveText = false
+        let c = await makeController()
+        c.press()
+        try? await Task.sleep(for: .milliseconds(40))
+        c.cancel()
+        world.settings.showsLiveText = true
+        recorder.samples = [Float](repeating: 0, count: 16000)
+        c.press()
+        try? await Task.sleep(for: .milliseconds(40))
+        c.cancel()
+        #expect(await engine.previews.isEmpty)
+    }
+
+    @Test func longSpeechDoesNotRepeatOldAudio() async {
+        await engine.willPreview(["ท่อนแรก", "ท่อนสอง"])
+        recorder.samples = [Float](repeating: 0.1, count: 40 * 16000)
+        let c = await makeController()
+        c.press()
+        await wait { await engine.previews.count >= 4 }
+        c.cancel()
+        let sizes = await engine.previews
+        #expect(sizes.allSatisfy { $0 <= 30 * 16000 })
+        // The first piece is transcribed once and only the rest is repeated.
+        #expect(sizes[0] + sizes[1] == 40 * 16000 && sizes[2...].allSatisfy { $0 == sizes[1] })
     }
 
     @Test func pressWhileTranscribingSaysBusy() async {

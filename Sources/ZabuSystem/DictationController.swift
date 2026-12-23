@@ -9,6 +9,7 @@ import ZabuSpeech
     func stop() throws -> [Float]
     func discard()
     func level() -> Float
+    func samples(from start: Int) -> [Float]
 }
 
 @MainActor public protocol TextInserting: AnyObject {
@@ -36,6 +37,7 @@ extension TextInserter: TextInserting {}
     private let settings: () -> UserSettings
     private let frontmostPID: () -> pid_t?
     private let now: () -> TimeInterval
+    private let liveInterval: Duration
     private let devVocabulary = (try? DevVocabulary.load()) ?? []
 
     private var machine = DictationMachine()
@@ -43,12 +45,15 @@ extension TextInserter: TextInserting {}
     private var notice: String?
     /// Kept in memory only.
     public private(set) var lastTranscript: String?
+    /// What the user has said so far in this recording. Never stored, and never what gets inserted.
+    public private(set) var liveText = LiveText()
     /// What the vocabulary changed in `lastTranscript`.
     public private(set) var lastReplacements: [Correction] = []
 
     /// Identifies the current run, so a cancelled run that finishes late is ignored.
     @ObservationIgnored private var run = 0
     @ObservationIgnored private(set) var work: Task<Void, Never>?
+    @ObservationIgnored private var live: Task<Void, Never>?
     @ObservationIgnored private var noticeTimer: Task<Void, Never>?
 
     /// Called when there starts or stops being something for Esc to cancel.
@@ -59,7 +64,8 @@ extension TextInserter: TextInserting {}
         engine: any TranscriptionEngine, recorder: any Recording, inserter: any TextInserting,
         settings: @escaping () -> UserSettings,
         frontmostPID: @escaping () -> pid_t? = { NSWorkspace.shared.frontmostApplication?.processIdentifier },
-        now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+        now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+        liveInterval: Duration = .milliseconds(500)
     ) {
         self.engine = engine
         self.recorder = recorder
@@ -67,6 +73,7 @@ extension TextInserter: TextInserting {}
         self.settings = settings
         self.frontmostPID = frontmostPID
         self.now = now
+        self.liveInterval = liveInterval
     }
 
     public var isActive: Bool { machine.state != .idle }
@@ -141,7 +148,9 @@ extension TextInserter: TextInserting {}
 
     private func handle(_ event: DictationMachine.Event) {
         let wasActive = isActive
-        switch machine.handle(event) {
+        let action = machine.handle(event)
+        if action == .stopAndTranscribe || action == .discardRecording { stopLiveText() }
+        switch action {
         case .none: break
         case .startRecording: startRecording()
         case .stopAndTranscribe: transcribe(Result { try recorder.stop() }, into: frontmostPID())
@@ -171,7 +180,25 @@ extension TextInserter: TextInserting {}
             logger.error("Recording failed to start: \(error)")
             _ = machine.handle(.cancel)
             show(Self.microphoneFailed)
+            return
         }
+        if settings().showsLiveText { startLiveText() }
+    }
+
+    private func startLiveText() {
+        let transcriber = LiveTranscriber(
+            engine: engine, interval: liveInterval, audio: { [recorder] in recorder.samples(from: $0) },
+            show: { [weak self] in
+                guard let self else { return }
+                liveText.update(cleaned($0).text)
+            })
+        live = Task { await transcriber.run() }
+    }
+
+    private func stopLiveText() {
+        live?.cancel()
+        live = nil
+        if !liveText.isEmpty { liveText = LiveText() }
     }
 
     private static let microphoneFailed = "เปิดไมโครโฟนไม่ได้ ตรวจสิทธิ์และอุปกรณ์"

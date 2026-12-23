@@ -58,7 +58,7 @@ import Testing
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data(#"{"vocabulary":[{"term":"Stripe","aliases":["skype"]}]}"#.utf8).write(to: url)
         let s = SettingsStore(url: url).load()
-        #expect(s.showsCharacter && s.movesWithVoice)
+        #expect(s.showsCharacter && s.movesWithVoice && s.showsLiveText && s.barPosition == .bottom)
         #expect(s.vocabulary == [.init(term: "Stripe", aliases: ["skype"])])
     }
     @Test func characterSwitchesAreSaved() throws {
@@ -66,6 +66,8 @@ import Testing
         var s = UserSettings()
         s.showsCharacter = false
         s.movesWithVoice = false
+        s.showsLiveText = false
+        s.barPosition = BarPosition(x: 0.2, y: 0.7)
         try SettingsStore(url: url).save(s)
         #expect(SettingsStore(url: url).load() == s)
     }

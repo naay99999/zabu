@@ -31,6 +31,12 @@ import ZabuCore
         #expect(text.contains("logic") && text.contains("status"))
     }
 
+    @Test func previewIsTheFastTextWhateverTheMode() async throws {
+        await Self.engine.setMode(.accurate)
+        let (stem, reference) = try #require(try LocalAssets.references("ctc").min { $0.key < $1.key })
+        #expect(try await Self.engine.preview(LocalAssets.wav(stem)) == reference.text)
+    }
+
     @Test func emptyAudioIsEmptyText() async throws {
         #expect(try await Self.engine.transcribe([]) == "")
     }

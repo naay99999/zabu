@@ -1,0 +1,89 @@
+import SwiftUI
+import ZabuCore
+import ZabuSystem
+
+/// A sample bar the user drags to where the real one should appear.
+@MainActor final class PositionPicker {
+    private var panel: NSPanel?
+
+    func show(at position: BarPosition, done: @escaping (BarPosition) -> Void) {
+        close()
+        let view = NSHostingView(rootView: SampleBar { [weak self] in
+            if let panel = self?.panel, let screen = panel.screen ?? NSScreen.main {
+                done(PanelPlacement.position(of: panel.frame, in: screen.visibleFrame))
+            }
+            self?.close()
+        } cancel: { [weak self] in self?.close() })
+        let panel = NSPanel(
+            contentRect: NSRect(origin: .zero, size: view.fittingSize), styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered, defer: false)
+        panel.contentView = view
+        panel.isReleasedWhenClosed = false
+        panel.isOpaque = false
+        panel.hasShadow = false
+        panel.backgroundColor = .clear
+        panel.level = .floating
+        panel.hidesOnDeactivate = false
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        if let screen = NSScreen.main {
+            panel.setFrame(PanelPlacement.frame(size: panel.frame.size, at: position, in: screen.visibleFrame), display: false)
+        }
+        panel.orderFrontRegardless()
+        self.panel = panel
+    }
+
+    func close() {
+        panel?.close()
+        panel = nil
+    }
+}
+
+struct SampleBar: View {
+    let done: () -> Void
+    let cancel: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ZabuHead(.greeting).frame(height: 38)
+            Text("ลากซาบูไปวางที่ที่ชอบ").font(.system(size: 14, weight: .medium))
+            Button("ยกเลิก", action: cancel)
+            Button("วางตรงนี้", action: done).buttonStyle(.borderedProminent)
+        }
+        .padding(EdgeInsets(top: 7, leading: 10, bottom: 7, trailing: 14))
+        .frame(minHeight: 52)
+        .zabuGlass()
+        .contentShape(.rect)
+        .gesture(WindowDragGesture())
+        .fixedSize()
+        .padding(CharacterView.margin)
+    }
+}
+
+/// A small screen with the six spots to choose from.
+struct PositionGrid: View {
+    let position: BarPosition
+    let choose: (BarPosition) -> Void
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 8).fill(.quaternary)
+            ForEach(BarPosition.presets, id: \.self) { preset in
+                PositionLayout(position: preset) {
+                    Button { choose(preset) } label: { mark(isChosen: preset == position).padding(6).contentShape(.rect) }
+                        .buttonStyle(.plain)
+                        .help(preset.name)
+                        .accessibilityLabel(preset.name)
+                        .accessibilityAddTraits(preset == position ? .isSelected : [])
+                }
+            }
+            if !BarPosition.presets.contains(position) {
+                PositionLayout(position: position) { mark(isChosen: true).padding(6) }.allowsHitTesting(false)
+            }
+        }
+        .frame(width: 176, height: 104)
+    }
+
+    private func mark(isChosen: Bool) -> some View {
+        Capsule().fill(isChosen ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.tertiary)).frame(width: 38, height: 11)
+    }
+}

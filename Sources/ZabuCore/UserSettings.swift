@@ -16,6 +16,8 @@ public struct UserSettings: Codable, Sendable, Equatable {
     public var vocabulary: [VocabularyEntry] = []
     public var showsCharacter = true
     public var movesWithVoice = true
+    public var showsLiveText = true
+    public var barPosition = BarPosition.bottom
 
     /// How many heard forms the user has taught, not counting the bundled list.
     public var learnedWordCount: Int { vocabulary.reduce(0) { $0 + $1.aliases.count } }
@@ -33,6 +35,8 @@ public struct UserSettings: Codable, Sendable, Equatable {
         vocabulary = try c.decodeIfPresent([VocabularyEntry].self, forKey: .vocabulary) ?? vocabulary
         showsCharacter = try c.decodeIfPresent(Bool.self, forKey: .showsCharacter) ?? showsCharacter
         movesWithVoice = try c.decodeIfPresent(Bool.self, forKey: .movesWithVoice) ?? movesWithVoice
+        showsLiveText = try c.decodeIfPresent(Bool.self, forKey: .showsLiveText) ?? showsLiveText
+        barPosition = try c.decodeIfPresent(BarPosition.self, forKey: .barPosition) ?? barPosition
     }
 
     /// Remembers a correction made to text the vocabulary had already changed. The vocabulary sees the model's own words,

@@ -4,34 +4,33 @@ import ZabuCore
 @testable import ZabuSystem
 
 @Suite struct PanelPlacementTests {
-    private let screen = CGRect(x: 0, y: 0, width: 1512, height: 982)
-    private let size = CGSize(width: 720, height: 128)
+    /// A Dock of 85 points at the bottom and a menu bar of 33 at the top.
+    private let visible = CGRect(x: 0, y: 85, width: 1512, height: 864)
+    private let size = CGSize(width: 480, height: 140)
 
-    private func frame(_ visible: CGRect, in screen: CGRect? = nil, size: CGSize? = nil) -> CGRect {
-        PanelPlacement.frame(size: size ?? self.size, screen: screen ?? self.screen, visible: visible)
-    }
-
-    @Test func standsOnTheDock() {
-        #expect(frame(CGRect(x: 0, y: 85, width: 1512, height: 864)) == CGRect(x: 396, y: 85, width: 720, height: 128))
-    }
-    @Test func standsOnTheScreenEdgeWithoutABottomDock() {
-        #expect(frame(screen).minY == 0)
-        // A hidden Dock still reserves a few points.
-        #expect(frame(CGRect(x: 0, y: 4, width: 1512, height: 940)).minY == 0)
-        // A Dock on the side does not push it off centre.
-        #expect(frame(CGRect(x: 90, y: 0, width: 1422, height: 949)).midX == 756)
+    @Test func presetsTouchTheEdges() {
+        func frame(_ position: BarPosition) -> CGRect { PanelPlacement.frame(size: size, at: position, in: visible) }
+        #expect(frame(.bottom) == CGRect(x: 516, y: 85, width: 480, height: 140))
+        #expect(frame(BarPosition(x: 1, y: 0)) == CGRect(x: 1032, y: 809, width: 480, height: 140))
+        #expect(BarPosition.presets.allSatisfy { visible.contains(frame($0)) })
     }
     @Test func staysOnASecondScreen() {
         let second = CGRect(x: -1920, y: -200, width: 1920, height: 1080)
-        let result = frame(second, in: second)
-        #expect(second.contains(result) && result.midX == -960 && result.minY == -200)
+        #expect(BarPosition.presets.allSatisfy { second.contains(PanelPlacement.frame(size: size, at: $0, in: second)) })
     }
-    @Test func neverWiderThanTheScreen() {
-        #expect(frame(screen, size: CGSize(width: 2000, height: 128)) == CGRect(x: 0, y: 0, width: 1512, height: 128))
+    @Test func neverLargerThanTheScreen() {
+        let frame = PanelPlacement.frame(size: CGSize(width: 3000, height: 140), at: .bottom, in: visible)
+        #expect(frame.minX == 0 && frame.width == 1512)
     }
-    @Test(arguments: [(0, 0), (10, 60), (30, 180), (300, 180), (-5, 0)] as [(Double, CGFloat)])
-    func stretches(seconds: Double, points: CGFloat) {
-        #expect(PanelPlacement.stretch(after: seconds) == points)
+    @Test(arguments: [BarPosition(x: 0.2, y: 0.7), .bottom, BarPosition(x: 1, y: 0)])
+    func draggingRoundTrips(position: BarPosition) {
+        let frame = PanelPlacement.frame(size: size, at: position, in: visible)
+        let found = PanelPlacement.position(of: frame, in: visible)
+        #expect(abs(found.x - position.x) < 0.001 && abs(found.y - position.y) < 0.001)
+    }
+    @Test func draggingOutsideIsBroughtBack() {
+        #expect(PanelPlacement.position(of: CGRect(x: -300, y: 2000, width: 480, height: 140), in: visible) == BarPosition(x: 0, y: 0))
+        #expect(PanelPlacement.position(of: visible, in: visible) == BarPosition(x: 0.5, y: 0.5))
     }
     @Test func shortKeyNames() {
         #expect(Shortcut.shortName(of: .micKey) == "F5")

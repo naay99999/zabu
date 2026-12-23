@@ -61,6 +61,11 @@ final class SampleSink: @unchecked Sendable {
 
     var level: Float { lock.withLock { meter.level } }
 
+    /// A copy of what has been recorded from a sample onwards.
+    func samples(from start: Int) -> [Float] {
+        lock.withLock { Array(buffer.samples.dropFirst(start)) }
+    }
+
     func append(_ chunk: AVAudioPCMBuffer) {
         lock.withLock {
             let before = buffer.samples.count
@@ -122,6 +127,9 @@ final class SampleSink: @unchecked Sendable {
     public func discard() {
         _ = try? stop()
     }
+
+    /// 16 kHz mono, without stopping.
+    public func samples(from start: Int) -> [Float] { sink.samples(from: start) }
 
     /// How loud it is right now, from 0 to 1. Zero when not recording.
     public func level() -> Float {

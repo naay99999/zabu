@@ -6,6 +6,8 @@ public protocol TranscriptionEngine: Sendable {
     func prepare() async throws
     /// `samples` are 16 kHz mono, any length.
     func transcribe(_ samples: [Float]) async throws -> String
+    /// A quick, less exact version for showing text while the user speaks.
+    func preview(_ samples: [Float]) async throws -> String
 }
 
 enum TranscriptAssembly {

@@ -5,6 +5,8 @@ import ZabuSystem
 /// The window the character lives in. It never takes focus or clicks from the app in use.
 @MainActor final class CharacterPanel {
     let stage: CharacterStage
+    /// Used from the next dictation on.
+    var position = BarPosition.bottom
     private(set) lazy var panel = makePanel()
 
     init(stage: CharacterStage) {
@@ -40,8 +42,8 @@ import ZabuSystem
     private func place() {
         guard let screen = NSScreen.main else { return }
         panel.setFrame(
-            PanelPlacement.frame(size: CharacterView.size, screen: screen.frame, visible: screen.visibleFrame),
-            display: false)
+            PanelPlacement.frame(size: CharacterView.size, at: position, in: screen.visibleFrame), display: false)
+        stage.position = position
     }
 
     private func makePanel() -> NSPanel {

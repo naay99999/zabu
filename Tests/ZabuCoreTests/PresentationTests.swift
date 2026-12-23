@@ -19,6 +19,17 @@ import Testing
     @Test func noticeKeepsItsText() {
         #expect(on(.notice("ไม่ได้ยินเสียงพูด")) == Presentation(pose: .problem, message: "ไม่ได้ยินเสียงพูด", showsLevel: false))
     }
+    @Test func liveTextReplacesTheMessageAndKeepsTheHint() {
+        let live = LiveText(settled: "ช่วยแก้", tentative: " bug")
+        func shown(_ activity: Activity) -> Presentation? {
+            Presentation.on(activity, keyName: "F5", showsCharacter: true, live: live)
+        }
+        #expect(shown(.listening(handsFree: false))?.live == live)
+        #expect(shown(.listening(handsFree: false))?.hint == nil)
+        #expect(shown(.listening(handsFree: true))?.hint == "แตะ F5 เมื่อพูดจบ")
+        #expect(shown(.transcribing)?.live == nil && shown(.notice("x"))?.live == nil)
+        #expect(on(.listening(handsFree: true))?.live == nil && on(.listening(handsFree: true))?.hint == nil)
+    }
     @Test func hiddenCharacterStillShowsNotices() {
         #expect(on(.listening(handsFree: false), shows: false) == nil)
         #expect(on(.transcribing, shows: false) == nil)

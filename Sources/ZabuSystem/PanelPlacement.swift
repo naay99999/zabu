@@ -1,19 +1,20 @@
 import CoreGraphics
-import Foundation
+import ZabuCore
 
-/// Where the character stands and how long it gets.
+/// Converts between a position and a frame inside the usable part of a screen.
 public enum PanelPlacement {
-    /// Centred on the screen, standing on the Dock when it is at the bottom and on the screen edge otherwise.
-    public static func frame(size: CGSize, screen: CGRect, visible: CGRect) -> CGRect {
-        let reserved = visible.minY - screen.minY
-        // A hidden Dock still reserves a few points.
-        let bottom = reserved > 10 ? visible.minY : screen.minY
-        let width = min(size.width, screen.width)
-        return CGRect(x: screen.midX - width / 2, y: bottom, width: width, height: size.height)
+    public static func frame(size: CGSize, at position: BarPosition, in visible: CGRect) -> CGRect {
+        let width = min(size.width, visible.width), height = min(size.height, visible.height)
+        return CGRect(
+            x: visible.minX + position.x * (visible.width - width),
+            y: visible.minY + (1 - position.y) * (visible.height - height), width: width, height: height)
     }
 
-    /// Extra body length after speaking for this long.
-    public static func stretch(after seconds: TimeInterval) -> CGFloat {
-        min(180, max(0, seconds * 6))
+    /// Where a dragged frame is. The middle, when there is no room to move.
+    public static func position(of frame: CGRect, in visible: CGRect) -> BarPosition {
+        let roomX = visible.width - frame.width, roomY = visible.height - frame.height
+        return BarPosition(
+            x: roomX > 0 ? (frame.minX - visible.minX) / roomX : 0.5,
+            y: roomY > 0 ? 1 - (frame.minY - visible.minY) / roomY : 0.5)
     }
 }

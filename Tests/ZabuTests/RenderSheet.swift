@@ -18,9 +18,6 @@ import ZabuCore
     @Test func character() throws {
         try write(VStack(alignment: .leading, spacing: 12) {
             HStack { ForEach(Pose.allCases, id: \.self) { ZabuHead($0).frame(height: 80) } }
-            ForEach(Pose.allCases, id: \.self) { pose in
-                ZabuDog(pose, earLift: 1, bodyLength: 130) { Text("กำลังฟัง").font(.system(size: 13, weight: .semibold)) }
-            }
             HStack(spacing: 20) {
                 ForEach([MenuBarIcon.image(for: .ready), MenuBarIcon.image(for: .listening), MenuBarIcon.image(for: .transcribing), MenuBarIcon.image(for: .loadFailed)], id: \.self) {
                     Image(nsImage: $0)
@@ -55,6 +52,7 @@ import ZabuCore
         try photograph(OnboardingView(model: empty) {}, "w1-onboarding")
         try photograph(OnboardingView(model: broken) {}, "w2-onboarding-problems")
         try photograph(SettingsView(model: taught), "w3-general")
+        try photograph(SampleBar(done: {}, cancel: {}), "w0-sample-bar")
         try photograph(VocabularySettings(model: taught).frame(width: 560, height: 480), "w4-words")
         try photograph(VocabularySettings(model: empty).frame(width: 560, height: 480), "w5-no-words")
         try photograph(AboutView().frame(width: 560, height: 480), "w6-about")
@@ -81,19 +79,56 @@ import ZabuCore
         }
     }
 
+    /// Glass needs something behind it, so this puts its own backdrop there and photographs only that area.
+    @Test func glass() async throws {
+        let screen = try #require(NSScreen.main), area = CGRect(x: screen.visibleFrame.midX - 420, y: screen.visibleFrame.minY, width: 840, height: 330)
+        for dark in [false, true] {
+            let backdrop = NSPanel(contentRect: area, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            backdrop.isReleasedWhenClosed = false
+            backdrop.level = .floating
+            backdrop.hidesOnDeactivate = false
+            backdrop.contentView = NSHostingView(rootView: ZStack(alignment: .topLeading) {
+                LinearGradient(colors: dark ? [.black, .indigo] : [.white, .orange.opacity(0.5)], startPoint: .leading, endPoint: .trailing)
+                VStack(alignment: .leading) { ForEach(0..<18, id: \.self) { Text("\($0)  let value = compute(input) // some code behind the bar, long enough to pass under it").monospaced() } }
+                    .foregroundStyle(dark ? .white : .black)
+            })
+            backdrop.orderFrontRegardless()
+            let stage = CharacterStage { 0.7 }
+            let panel = CharacterPanel(stage: stage)
+            let picker = PositionPicker()
+            for appearance in [panel.panel, backdrop] { appearance.appearance = NSAppearance(named: dark ? .darkAqua : .aqua) }
+            stage.present(.init(
+                pose: .listening, message: "", showsLevel: true,
+                live: LiveText(settled: "ช่วยแก้ bug หน้า login แล้วเปิด pull request", tentative: " เพิ่ม test ให้ครบ"), hint: "แตะ F5 เมื่อพูดจบ"))
+            picker.show(at: BarPosition(x: 0.5, y: 0.78)) { _ in }
+            try await Task.sleep(for: .seconds(0.8))
+            let top = screen.frame.maxY - area.maxY
+            let capture = try Process.run(URL(filePath: "/usr/sbin/screencapture"), arguments: [
+                "-x", "-R\(area.minX),\(top),\(area.width),\(area.height)", folder.appending(path: "glass-\(dark ? "dark" : "light").png").path()])
+            while capture.isRunning { try await Task.sleep(for: .milliseconds(20)) }
+            picker.close()
+            panel.panel.close()
+            backdrop.close()
+        }
+    }
+
     /// Shows the real panel in each state and photographs only that window.
     @Test func panel() async throws {
         let stage = CharacterStage { 0.7 }
         let panel = CharacterPanel(stage: stage)
         let states: [(String, Presentation)] = [
             ("1-hold", .init(pose: .listening, message: "กำลังฟัง", showsLevel: true)),
-            ("2-handsfree", .init(pose: .listening, message: "แตะ F5 เมื่อพูดจบ", showsLevel: true)),
-            ("3-writing", .init(pose: .writing, message: "กำลังเขียน", showsLevel: false)),
-            ("4-problem", .init(pose: .problem, message: "โหลดโมเดลไม่สำเร็จ เปิดเมนู Zabu เพื่อลองใหม่", showsLevel: false)),
+            ("2-live", .init(pose: .listening, message: "", showsLevel: true, live: LiveText(settled: "ช่วยแก้ bug หน้า login", tentative: " แล้วเปิด"))),
+            ("3-long", .init(
+                pose: .listening, message: "", showsLevel: true,
+                live: LiveText(settled: "ช่วยแก้ bug หน้า login แล้วเปิด pull request เพิ่ม test ให้ครบก่อน จากนั้นช่วยสรุปว่าแก้อะไรไปบ้าง", tentative: " ส่งใน Slack"),
+                hint: "แตะ F5 เมื่อพูดจบ")),
+            ("4-writing", .init(pose: .writing, message: "กำลังเขียน", showsLevel: false)),
+            ("5-problem", .init(pose: .problem, message: "โหลดโมเดลไม่สำเร็จ เปิดเมนู Zabu เพื่อลองใหม่", showsLevel: false)),
         ]
         for (name, presentation) in states {
             stage.present(presentation)
-            try await Task.sleep(for: .seconds(name == "2-handsfree" ? 4 : 1))
+            try await Task.sleep(for: .seconds(0.7))
             let capture = try Process.run(
                 URL(filePath: "/usr/sbin/screencapture"),
                 arguments: ["-x", "-o", "-l\(panel.panel.windowNumber)", folder.appending(path: "\(name).png").path()])

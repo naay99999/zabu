@@ -1,3 +1,4 @@
+import SwiftUI
 import Testing
 import ZabuCore
 @testable import Zabu
@@ -45,7 +46,7 @@ import ZabuCore
         try await Task.sleep(for: .milliseconds(80))
         #expect(stage.level == 0.6)
         stage.present(writing)
-        #expect(stage.level == 0 && stage.stretch == 0)
+        #expect(stage.level == 0)
         try await Task.sleep(for: .milliseconds(80))
         #expect(stage.level == 0)
     }
@@ -70,15 +71,24 @@ import ZabuCore
         stage.present(nil)
         #expect(stage.exit == nil && !stage.isOnScreen)
     }
-    @Test func bodyHoldsTheLongestMessages() {
-        for message in ["แตะ ⌃⌥⇧⌘Space เมื่อพูดจบ", "โหลดโมเดลไม่สำเร็จ เปิดเมนู Zabu เพื่อลองใหม่"] {
-            let text = CharacterView.textWidth(message)
-            let body = CharacterView.bodyLength(message: message, showsLevel: true, stretch: 180, available: 720)
-            #expect(body >= text + 180)
-            #expect(ZabuDog<Never>.width(bodyLength: body) <= 720)
+    @Test func barGrowsWithTextAndFitsItsWindow() throws {
+        func size(_ presentation: Presentation) throws -> CGSize {
+            let image = try #require(ImageRenderer(content: StatusBar(presentation: presentation)).cgImage)
+            return CGSize(width: image.width, height: image.height)
         }
-        // On a narrow screen the dog stops growing instead of leaving the panel.
-        let narrow = CharacterView.bodyLength(message: "กำลังฟัง", showsLevel: true, stretch: 180, available: 300)
-        #expect(ZabuDog<Never>.width(bodyLength: narrow) <= 300)
+        func live(_ text: String, hint: String? = nil) -> Presentation {
+            Presentation(pose: .listening, message: "", showsLevel: true, live: LiveText(settled: text), hint: hint)
+        }
+        let short = try size(live("ช่วยแก้")), line = try size(live("ช่วยแก้ bug หน้า login"))
+        let long = try size(live(String(repeating: "ช่วยแก้ bug หน้า login แล้วเปิด pull request ", count: 60), hint: "แตะ ⌃⌥⇧⌘Space เมื่อพูดจบ"))
+        #expect(short.width < line.width && short.height == line.height)
+        #expect(long.height > line.height)
+        #expect(long.width <= CharacterView.size.width - 2 * CharacterView.margin)
+        #expect(long.height <= CharacterView.size.height - 2 * CharacterView.margin)
+    }
+    @Test func wholeNoticeIsShown() {
+        for message in ["แตะ ⌃⌥⇧⌘Space เมื่อพูดจบ", "โหลดโมเดลไม่สำเร็จ เปิดเมนู Zabu เพื่อลองใหม่"] {
+            #expect(BarText.size(of: message, width: BarText.maxWidth).height <= 2 * BarText.size(of: "ก", width: 100).height)
+        }
     }
 }
