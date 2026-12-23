@@ -42,8 +42,9 @@ import ZabuSystem
     }
     @Test func menuBarIconsAreDistinctTemplates() throws {
         let icons = [DictationController.Status.ready, .listening, .transcribing, .notice("x")].map(MenuBarIcon.image)
-        #expect(icons.allSatisfy { $0.isTemplate && $0.size.height == 18 })
+        #expect(icons.allSatisfy { $0.isTemplate && $0.size.height == 20 && $0.size.width > 24 })
         #expect(Set(try icons.map { pixels(try bitmap($0)) }).count == 4)
+        #expect(try icons.allSatisfy { edgeIsClear(try bitmap($0)) })
     }
     @Test func waitingAndProblemStatesShareIcons() throws {
         func same(_ a: DictationController.Status, _ b: DictationController.Status) throws -> Bool {

@@ -74,6 +74,11 @@ struct ZabuDog<Content: View>: View, Animatable {
     private static var top: CGFloat { -28 }
     static var height: CGFloat { (256 + ZabuShapes.bodyDrop - top) * scale }
 
+    /// Where the content starts, right of the ear, in design units.
+    private static var start: CGFloat { 250 }
+    private static func end(_ bodyLength: CGFloat) -> CGFloat { start + bodyLength / scale + 34 }
+    static func width(bodyLength: CGFloat) -> CGFloat { (end(bodyLength) + 80) * scale }
+
     private let pose: Pose
     private var earLift: CGFloat
     private var bodyLength: CGFloat
@@ -93,20 +98,18 @@ struct ZabuDog<Content: View>: View, Animatable {
     }
 
     var body: some View {
-        // The content starts right of the ear and stops before the rump.
-        let start: CGFloat = 250
-        let end = start + bodyLength / Self.scale + 34
+        let end = Self.end(bodyLength)
         Canvas { context, _ in
             context.scaleBy(x: Self.scale, y: Self.scale)
             context.translateBy(x: 10, y: -Self.top)
             ZabuPainter(pose: pose, earLift: earLift, bodyEnd: end).draw(in: context)
         }
-        .frame(width: (end + 80) * Self.scale, height: Self.height)
+        .frame(width: Self.width(bodyLength: bodyLength), height: Self.height)
         .overlay(alignment: .topLeading) {
             content
                 .foregroundStyle(Color.zabuLine)
                 .frame(width: bodyLength, height: 90 * Self.scale)
-                .offset(x: (start + 10) * Self.scale, y: (114 + ZabuShapes.bodyDrop - Self.top) * Self.scale)
+                .offset(x: (Self.start + 10) * Self.scale, y: (114 + ZabuShapes.bodyDrop - Self.top) * Self.scale)
         }
     }
 }

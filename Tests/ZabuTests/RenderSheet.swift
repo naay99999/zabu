@@ -28,4 +28,29 @@ import ZabuCore
             }
         }.padding().background(Color(white: 0.7)), "character.png")
     }
+
+    /// Shows the real panel in each state and photographs only that window.
+    @Test func panel() async throws {
+        let stage = CharacterStage { 0.7 }
+        let panel = CharacterPanel(stage: stage)
+        let states: [(String, Presentation)] = [
+            ("1-hold", .init(pose: .listening, message: "กำลังฟัง", showsLevel: true)),
+            ("2-handsfree", .init(pose: .listening, message: "แตะ F5 เมื่อพูดจบ", showsLevel: true)),
+            ("3-writing", .init(pose: .writing, message: "กำลังเขียน", showsLevel: false)),
+            ("4-problem", .init(pose: .problem, message: "โหลดโมเดลไม่สำเร็จ เปิดเมนู Zabu เพื่อลองใหม่", showsLevel: false)),
+        ]
+        for (name, presentation) in states {
+            stage.present(presentation)
+            try await Task.sleep(for: .seconds(name == "2-handsfree" ? 4 : 1))
+            let capture = try Process.run(
+                URL(filePath: "/usr/sbin/screencapture"),
+                arguments: ["-x", "-o", "-l\(panel.panel.windowNumber)", folder.appending(path: "\(name).png").path()])
+            while capture.isRunning { try await Task.sleep(for: .milliseconds(20)) }
+            #expect(!panel.panel.isKeyWindow && panel.panel.ignoresMouseEvents)
+        }
+        print("PANEL", panel.panel.frame, NSScreen.main?.visibleFrame ?? .zero)
+        stage.present(nil)
+        await stage.exit?.value
+        #expect(!panel.panel.isVisible)
+    }
 }

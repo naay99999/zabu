@@ -35,6 +35,15 @@ public enum Shortcut {
         }
     }
 
+    /// For places with little room.
+    public static func shortName(of hotkey: Hotkey) -> String {
+        switch hotkey {
+        case .micKey: "F5"
+        case .fn: "Fn"
+        case .combo: name(of: hotkey)
+        }
+    }
+
     /// The Latin letter on the key, whatever the current input source.
     private static func keyName(_ keyCode: Int) -> String {
         if let name = functionKeys[keyCode] ?? namedKeys[keyCode] { return name }

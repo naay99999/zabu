@@ -1,0 +1,68 @@
+import Testing
+import ZabuCore
+@testable import Zabu
+
+@Suite @MainActor struct CharacterStageTests {
+    private let listening = Presentation(pose: .listening, message: "กำลังฟัง", showsLevel: true)
+    private let writing = Presentation(pose: .writing, message: "กำลังเขียน", showsLevel: false)
+    private let problem = Presentation(pose: .problem, message: "ไม่ได้ยินเสียงพูด", showsLevel: false)
+
+    private func makeStage() -> CharacterStage { CharacterStage(exitTime: .milliseconds(20), level: { 0.6 }) }
+
+    @Test func appearsAtOnceAndLeavesAfterTheExit() async {
+        let stage = makeStage()
+        var changes: [Bool] = []
+        stage.onScreenChange = { changes.append($0) }
+        stage.present(listening)
+        #expect(stage.isUp && changes == [true])
+        stage.present(nil)
+        #expect(!stage.isUp && changes == [true])
+        await stage.exit?.value
+        #expect(changes == [true, false])
+    }
+    @Test func aNewDictationDuringTheExitStays() async {
+        let stage = makeStage()
+        var changes: [Bool] = []
+        stage.onScreenChange = { changes.append($0) }
+        stage.present(problem)
+        stage.present(nil)
+        let oldExit = stage.exit
+        stage.present(listening)
+        await oldExit?.value
+        #expect(stage.isUp && stage.presentation == listening && changes == [true])
+    }
+    @Test func aVeryShortDictationDoesNotGetStuck() async {
+        let stage = makeStage()
+        stage.present(listening)
+        stage.present(writing)
+        stage.present(nil)
+        await stage.exit?.value
+        #expect(!stage.isUp && !stage.isOnScreen)
+    }
+    @Test func readsTheLevelOnlyWhileListening() async throws {
+        let stage = makeStage()
+        stage.present(listening)
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(stage.level == 0.6)
+        stage.present(writing)
+        #expect(stage.level == 0 && stage.stretch == 0)
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(stage.level == 0)
+    }
+    @Test func leavingNothingDoesNothing() {
+        let stage = makeStage()
+        stage.present(nil)
+        #expect(stage.exit == nil && !stage.isOnScreen)
+    }
+    @Test func bodyHoldsTheLongestMessages() {
+        for message in ["แตะ ⌃⌥⇧⌘Space เมื่อพูดจบ", "โหลดโมเดลไม่สำเร็จ เปิดเมนู Zabu เพื่อลองใหม่"] {
+            let text = CharacterView.textWidth(message)
+            let body = CharacterView.bodyLength(message: message, showsLevel: true, stretch: 180, available: 720)
+            #expect(body >= text + 180)
+            #expect(ZabuDog<Never>.width(bodyLength: body) <= 720)
+        }
+        // On a narrow screen the dog stops growing instead of leaving the panel.
+        let narrow = CharacterView.bodyLength(message: "กำลังฟัง", showsLevel: true, stretch: 180, available: 300)
+        #expect(ZabuDog<Never>.width(bodyLength: narrow) <= 300)
+    }
+}

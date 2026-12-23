@@ -27,7 +27,7 @@ import ZabuSystem
     @ObservationIgnored private let store: ModelStore
     @ObservationIgnored private let engine: VisaiEngine
     @ObservationIgnored private let recorder = AudioRecorder()
-    @ObservationIgnored private let noticePanel = NoticePanel()
+    @ObservationIgnored private let character: CharacterPanel
     @ObservationIgnored private let hotkeys = HotkeyCenter()
     @ObservationIgnored private let remapper = KeyRemapper()
     @ObservationIgnored private var downloadTask: Task<Void, Never>?
@@ -52,13 +52,24 @@ import ZabuSystem
         controller = DictationController(
             engine: engine, recorder: recorder, inserter: TextInserter(), settings: { current.value })
 
+        character = CharacterPanel(stage: CharacterStage { [controller] in controller.level() })
+
         recorder.onInterrupted = { [controller] in controller.interrupted($0) }
         hotkeys.onPress = { [controller] in controller.press(at: $0) }
         hotkeys.onRelease = { [controller] in controller.release(at: $0) }
         hotkeys.onEscape = { [controller] in controller.cancel() }
         hotkeys.onFnChord = { [controller] in controller.usedInShortcut() }
         controller.onActivityChange = { [hotkeys] in hotkeys.setEscapeEnabled($0) }
-        controller.onNotice = { [noticePanel] in noticePanel.show($0) }
+        controller.onNotice = { CharacterPanel.announce($0) }
+        character.prepare()
+        character.follow { [weak self] in self?.presentation }
+    }
+
+    private var presentation: Presentation? {
+        character.stage.movesWithVoice = settings.movesWithVoice
+        return .on(
+            controller.activity, keyName: Shortcut.shortName(of: settings.hotkey),
+            showsCharacter: settings.showsCharacter)
     }
 
     private final class SettingsBox {
