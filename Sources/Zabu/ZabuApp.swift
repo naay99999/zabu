@@ -8,7 +8,7 @@ import ZabuSystem
         MenuBarExtra {
             MenuContent(model: delegate.model, windows: delegate.windows)
         } label: {
-            Image(systemName: delegate.model.controller.status.symbol)
+            Image(nsImage: MenuBarIcon.image(for: delegate.model.controller.status))
                 .accessibilityLabel("Zabu: \(delegate.model.controller.status.label)")
         }
     }
@@ -90,16 +90,6 @@ import ZabuSystem
 }
 
 extension DictationController.Status {
-    var symbol: String {
-        switch self {
-        case .needsSetup, .loadFailed, .notice: "exclamationmark.triangle"
-        case .loadingModel: "hourglass"
-        case .ready: "mic"
-        case .listening: "mic.fill"
-        case .transcribing: "waveform"
-        }
-    }
-
     var label: String {
         switch self {
         case .needsSetup: "ยังตั้งค่าไม่เสร็จ"

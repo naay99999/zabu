@@ -13,6 +13,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin/Zabu" "$app/Contents/MacOS/"
 cp -R "$bin/Zabu_ZabuCore.bundle" "$app/Contents/Resources/"
 cp Support/Info.plist "$app/Contents/"
+cp Support/AppIcon.icns "$app/Contents/Resources/"
 cp LICENSE "$app/Contents/Resources/"
 
 if [ -z "${ZABU_SIGN_IDENTITY:-}" ]; then

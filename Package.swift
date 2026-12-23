@@ -14,5 +14,6 @@ let package = Package(
         .testTarget(name: "ZabuCoreTests", dependencies: ["ZabuCore", "TestSupport"]),
         .testTarget(name: "ZabuSpeechTests", dependencies: ["ZabuSpeech", "TestSupport"]),
         .testTarget(name: "ZabuSystemTests", dependencies: ["ZabuSystem"]),
+        .testTarget(name: "ZabuTests", dependencies: ["Zabu"]),
     ]
 )
