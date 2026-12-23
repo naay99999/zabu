@@ -8,6 +8,7 @@ let package = Package(
         .target(name: "ZabuCore", resources: [.process("Resources")]),
         .target(name: "ZabuSpeech", dependencies: ["ZabuCore"]),
         .target(name: "ZabuSystem", dependencies: ["ZabuCore", "ZabuSpeech"]),
+        .executableTarget(name: "Zabu", dependencies: ["ZabuCore", "ZabuSpeech", "ZabuSystem"]),
         .executableTarget(name: "zabu-eval", dependencies: ["ZabuCore", "ZabuSpeech"]),
         .target(name: "TestSupport", path: "Tests/TestSupport"),
         .testTarget(name: "ZabuCoreTests", dependencies: ["ZabuCore", "TestSupport"]),

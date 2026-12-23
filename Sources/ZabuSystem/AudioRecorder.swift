@@ -50,7 +50,7 @@ final class SampleSink: @unchecked Sendable {
 
 /// Records the default microphone into memory. Nothing is written to disk.
 @MainActor public final class AudioRecorder {
-    public enum Failure: Error { case noMicrophone }
+    public enum Failure: Error { case noMicrophone, notAuthorized }
 
     public static let maxDuration: TimeInterval = 300
 
@@ -66,6 +66,8 @@ final class SampleSink: @unchecked Sendable {
     public init() {}
 
     public func start() throws {
+        // Without permission the system delivers silence instead of an error.
+        guard Permissions.microphone == .authorized else { throw Failure.notAuthorized }
         tearDown()
         sink = SampleSink()
         wasInterrupted = false

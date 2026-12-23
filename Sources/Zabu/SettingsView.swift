@@ -1,0 +1,126 @@
+import SwiftUI
+import ZabuCore
+
+struct SettingsView: View {
+    let model: AppModel
+
+    var body: some View {
+        TabView {
+            GeneralSettings(model: model).tabItem { Label("ทั่วไป", systemImage: "gearshape") }
+            VocabularySettings(model: model).tabItem { Label("ศัพท์", systemImage: "character.book.closed") }
+            AboutView().tabItem { Label("เกี่ยวกับ", systemImage: "info.circle") }
+        }
+        .frame(width: 560, height: 480)
+    }
+}
+
+private struct GeneralSettings: View {
+    let model: AppModel
+
+    var body: some View {
+        Form {
+            Section("ปุ่มลัด") { HotkeyPicker(model: model) }
+            Section("โมเดล") {
+                Picker("โหมด", selection: Binding(get: { model.settings.mode }, set: { mode in model.update { $0.mode = mode } })) {
+                    Text("ละเอียด (แนะนำ)").tag(EngineMode.accurate)
+                    Text("เร็ว").tag(EngineMode.fast)
+                }
+                Text("โหมดละเอียดเขียนคำอังกฤษได้ถูกต้องกว่า โหมดเร็วตอบไวกว่าเล็กน้อย").font(.caption).foregroundStyle(.secondary)
+                HStack {
+                    ModelDownloadView(model: model)
+                    Spacer()
+                    if model.modelStatus == .ready {
+                        Button("ลบโมเดล", role: .destructive) { Task { await model.deleteModel() } }
+                    }
+                }
+            }
+            Section("ข้อความ") {
+                Toggle("ตัดคำติดปาก (เอ่อ อืม เอิ่ม)", isOn: Binding(
+                    get: { model.settings.removeFillers }, set: { on in model.update { $0.removeFillers = on } }))
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct VocabularySettings: View {
+    let model: AppModel
+    @State private var term = ""
+    @State private var aliases = ""
+
+    private var newAliases: [String] {
+        aliases.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
+    var body: some View {
+        Form {
+            Section("ศัพท์ของฉัน") {
+                ForEach(model.settings.vocabulary) { entry in
+                    LabeledContent(entry.term) {
+                        HStack {
+                            Text(entry.aliases.joined(separator: ", ")).foregroundStyle(.secondary)
+                            Button("ลบ \(entry.term)", systemImage: "trash") {
+                                model.update { $0.vocabulary.removeAll { $0.term == entry.term } }
+                            }
+                            .labelStyle(.iconOnly).buttonStyle(.borderless)
+                        }
+                    }
+                }
+                HStack {
+                    TextField("อยากได้", text: $term, prompt: Text("Stripe"))
+                    TextField("ที่มักได้", text: $aliases, prompt: Text("skype, สไตร"))
+                    Button("เพิ่ม", action: add)
+                        .disabled(term.trimmingCharacters(in: .whitespaces).isEmpty || newAliases.isEmpty)
+                }
+                .labelsHidden()
+            }
+            Section("ศัพท์ dev ที่มีมาให้") {
+                Toggle("ใช้ชุดศัพท์ dev", isOn: Binding(
+                    get: { model.settings.useDevVocabulary }, set: { on in model.update { $0.useDevVocabulary = on } }))
+                if model.settings.useDevVocabulary {
+                    ForEach(model.devVocabulary) { entry in
+                        Toggle(isOn: Binding(
+                            get: { !model.settings.disabledBuiltIn.contains(entry.term) },
+                            set: { on in
+                                model.update {
+                                    if on { $0.disabledBuiltIn.remove(entry.term) } else { $0.disabledBuiltIn.insert(entry.term) }
+                                }
+                            })
+                        ) {
+                            Text(entry.term)
+                            Text(entry.aliases.joined(separator: ", "))
+                        }
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func add() {
+        let wanted = term.trimmingCharacters(in: .whitespaces)
+        model.update { settings in
+            for alias in newAliases { settings.learn(Correction(heard: alias, wanted: wanted)) }
+        }
+        term = ""
+        aliases = ""
+    }
+}
+
+private struct AboutView: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Zabu").font(.title.bold())
+            Text("แปลงเสียงพูดเป็นข้อความบนเครื่องของคุณ โค้ดใช้สัญญาอนุญาต MIT")
+            Divider()
+            Text("โมเดลเสียง").font(.headline)
+            Text("VISAI OpenSpeech โดย VISAI AI แปลงเป็น Core ML โดย tawankri ใช้สัญญาอนุญาต CC BY-SA 4.0 Zabu ใช้ไฟล์โมเดลโดยไม่ได้แก้ไข และรวมค่าสถิติเสียง (mel mean/std) จากโมเดลไว้ในแอป")
+            Link("โมเดลต้นฉบับ", destination: URL(string: "https://huggingface.co/VISAI-AI/visai-openspeech-offline-flash-preview")!)
+            Link("ไฟล์ Core ML", destination: URL(string: "https://huggingface.co/tawankri/visai-openspeech-flash-coreml")!)
+            Link("CC BY-SA 4.0", destination: URL(string: "https://creativecommons.org/licenses/by-sa/4.0/")!)
+            Spacer()
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}

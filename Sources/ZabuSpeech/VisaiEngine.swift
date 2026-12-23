@@ -30,6 +30,11 @@ public actor VisaiEngine: TranscriptionEngine {
         self.mode = mode
     }
 
+    /// Frees the memory; the next `prepare` loads the files again.
+    public func unload() {
+        loaded = nil
+    }
+
     public func prepare() async throws {
         guard loaded == nil else { return }
         let encoder = try await load("encoder_w8")

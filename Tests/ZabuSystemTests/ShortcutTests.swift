@@ -1,0 +1,23 @@
+import AppKit
+import Carbon.HIToolbox
+import Testing
+import ZabuCore
+@testable import ZabuSystem
+
+@Suite struct ShortcutTests {
+    @Test func acceptsModifiersAndFunctionKeys() {
+        #expect(Shortcut.hotkey(keyCode: UInt16(kVK_Space), modifiers: [.option]) == .combo(keyCode: 49, carbonModifiers: UInt32(optionKey)))
+        #expect(Shortcut.hotkey(keyCode: UInt16(kVK_F6), modifiers: [.function]) == .combo(keyCode: UInt32(kVK_F6), carbonModifiers: 0))
+    }
+    @Test func rejectsKeysNeededForTyping() {
+        #expect(Shortcut.hotkey(keyCode: UInt16(kVK_ANSI_A), modifiers: []) == nil)
+        #expect(Shortcut.hotkey(keyCode: UInt16(kVK_ANSI_A), modifiers: [.shift]) == nil)
+        #expect(Shortcut.hotkey(keyCode: UInt16(kVK_Escape), modifiers: [.command]) == nil)
+    }
+    @Test func names() {
+        #expect(Shortcut.name(of: .micKey) == "ปุ่มไมค์ (F5)")
+        #expect(Shortcut.name(of: .fn) == "Fn / 🌐")
+        #expect(Shortcut.name(of: .combo(keyCode: UInt32(kVK_Space), carbonModifiers: UInt32(controlKey | optionKey))) == "⌃⌥Space")
+        #expect(Shortcut.name(of: .combo(keyCode: UInt32(kVK_F6), carbonModifiers: 0)) == "F6")
+    }
+}

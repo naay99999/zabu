@@ -1,0 +1,113 @@
+import SwiftUI
+import ZabuSystem
+
+@main struct ZabuApp: App {
+    @NSApplicationDelegateAdaptor private var delegate: AppDelegate
+
+    var body: some Scene {
+        MenuBarExtra {
+            MenuContent(model: delegate.model, windows: delegate.windows)
+        } label: {
+            Image(systemName: delegate.model.controller.status.symbol)
+                .accessibilityLabel("Zabu: \(delegate.model.controller.status.label)")
+        }
+    }
+}
+
+@MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
+    let model = AppModel()
+    private(set) lazy var windows = Windows(model: model)
+    private var signals: [any DispatchSourceSignal] = []
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // `kill` and Ctrl-C would otherwise end the app without giving the mic key back.
+        signals = [SIGTERM, SIGINT].map { number in
+            signal(number, SIG_IGN)
+            let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
+            source.setEventHandler { MainActor.assumeIsolated { NSApp.terminate(nil) } }
+            source.resume()
+            return source
+        }
+        Task {
+            await model.start()
+            if !model.isSetUp { windows.show(.onboarding) }
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        model.shutDown()
+    }
+
+    /// Opening the app again is the way back in if the menu bar icon is hidden.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        windows.show(model.isSetUp ? .settings : .onboarding)
+        return false
+    }
+}
+
+/// Plain windows, because a menu bar app has no scene that is always there to open them from.
+@MainActor final class Windows {
+    enum Kind: CaseIterable { case onboarding, settings, correction }
+
+    private let model: AppModel
+    private var open: [Kind: NSWindow] = [:]
+
+    init(model: AppModel) {
+        self.model = model
+    }
+
+    func show(_ kind: Kind) {
+        // The correction window always starts from the latest transcript.
+        if kind == .correction { close(kind) }
+        let window = open[kind] ?? make(kind)
+        open[kind] = window
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    func close(_ kind: Kind) {
+        open.removeValue(forKey: kind)?.close()
+    }
+
+    private func make(_ kind: Kind) -> NSWindow {
+        let window: NSWindow
+        switch kind {
+        case .onboarding:
+            window = NSWindow(contentViewController: NSHostingController(rootView: OnboardingView(model: model) { [weak self] in self?.close(.onboarding) }))
+            window.title = "เริ่มใช้ Zabu"
+        case .settings:
+            window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
+            window.title = "ตั้งค่า Zabu"
+        case .correction:
+            window = NSWindow(contentViewController: NSHostingController(rootView: CorrectionView(model: model) { [weak self] in self?.close(.correction) }))
+            window.title = "แก้ข้อความล่าสุด"
+        }
+        window.styleMask = [.titled, .closable]
+        window.isReleasedWhenClosed = false
+        window.center()
+        return window
+    }
+}
+
+extension DictationController.Status {
+    var symbol: String {
+        switch self {
+        case .needsSetup, .notice: "exclamationmark.triangle"
+        case .loadingModel: "hourglass"
+        case .ready: "mic"
+        case .listening: "mic.fill"
+        case .transcribing: "waveform"
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .needsSetup: "ยังตั้งค่าไม่เสร็จ"
+        case .loadingModel: "กำลังโหลดโมเดล ครั้งแรกอาจใช้ราว 15 วินาที"
+        case .ready: "พร้อม"
+        case .listening: "กำลังฟัง"
+        case .transcribing: "กำลังถอดเสียง"
+        case .notice(let message): message
+        }
+    }
+}
