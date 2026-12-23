@@ -17,6 +17,7 @@
   {"term": "release", "aliases": ["รีลีส"]},
   {"term": "rollback", "aliases": ["โรลแบ็ก", "โรลแบ็ค"]},
   {"term": "refactor", "aliases": ["รีแฟกเตอร์", "รีแฟคเตอร์"]},
+  {"term": "bug", "aliases": ["บัก", "บั๊ก", "บัค", "บั๊ค"]},
   {"term": "debug", "aliases": ["ดีบัก", "ดีบั๊ก"]},
   {"term": "function", "aliases": ["ฟังก์ชัน", "ฟังก์ชั่น", "ฟังชัน"]},
   {"term": "class", "aliases": ["คลาส"]},

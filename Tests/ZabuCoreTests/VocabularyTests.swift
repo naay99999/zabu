@@ -79,6 +79,13 @@ import Testing
         #expect(v.replacing(in: "คอมมิท แล้ว Type Script").replacements
             == [Correction(heard: "คอมมิท", wanted: "commit"), Correction(heard: "Type Script", wanted: "TypeScript")])
     }
+    @Test func bundledListKnowsBug() throws {
+        let vocabulary = Vocabulary(user: [], builtIn: try DevVocabulary.load(), disabledBuiltIn: [])
+        #expect(vocabulary.apply(to: "แก้บักตรงนี้") == "แก้ bug ตรงนี้")
+        #expect(vocabulary.apply(to: "มีบั๊กในโค้ด") == "มี bug ในโค้ด")
+        #expect(vocabulary.apply(to: "ช่วยดีบักหน่อย") == "ช่วย debug หน่อย")
+        #expect(vocabulary.apply(to: "เชื้อบักเตรี") == "เชื้อบักเตรี")
+    }
     @Test func rejectsWhenSilencedConsonantFollows() {
         let vocabulary = single("Stripe", "สไตร")
         #expect(vocabulary.apply(to: "คนงานสไตรค์วันนี้") == "คนงานสไตรค์วันนี้")
