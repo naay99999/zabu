@@ -30,4 +30,12 @@ import Testing
         #expect(RewritePrompt.maxTokens(for: "สั้น") == 100)
         #expect(RewritePrompt.maxTokens(for: String(repeating: "ก", count: 900)) == 900)
     }
+
+    @Test func spokenNumbersReachTheModelAsDigits() {
+        func last(_ mode: RewriteMode) -> String {
+            RewritePrompt.messages(for: "งบแสนห้า ส่งบ่ายสาม", mode: mode, ending: .none).last!.content
+        }
+        #expect(last(.prompt) == "<dictation>งบ 150,000 ส่ง 15:00 น.</dictation>")
+        #expect(last(.casual) == "<dictation>งบ 150,000 ส่งบ่ายสาม</dictation>")
+    }
 }

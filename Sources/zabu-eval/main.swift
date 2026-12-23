@@ -3,7 +3,10 @@ import Foundation
 import ZabuCore
 import ZabuSpeech
 
-let usage = "usage: zabu-eval <wavdir> --model DIR [--mode accurate|fast] [--raw] [--sentences FILE]"
+let usage = """
+    usage: zabu-eval <wavdir> --model DIR [--mode accurate|fast] [--raw] [--sentences FILE]
+           zabu-eval --rewrite CASES --model DIR --split tune|held|long [--mode prompt|polite|casual|formal]
+    """
 
 func fail(_ message: String) -> Never {
     FileHandle.standardError.write(Data((message + "\n").utf8))
@@ -27,6 +30,13 @@ var arguments = Array(CommandLine.arguments.dropFirst())
     return arguments[i + 1]
 }
 let model = option("--model")
+if let cases = option("--rewrite") {
+    let split = option("--split") ?? "tune", mode = option("--mode")
+    let modes = mode.map { [RewriteMode(rawValue: $0)] } ?? RewriteMode.allCases
+    guard let model, !modes.contains(nil), arguments.isEmpty else { fail(usage) }
+    try await evaluateRewriting(casesFile: cases, model: model, split: split, modes: modes.compactMap(\.self))
+    exit(0)
+}
 let mode = EngineMode(rawValue: option("--mode") ?? "accurate")
 let sentences = try option("--sentences").map {
     try String(contentsOfFile: $0, encoding: .utf8).split(separator: "\n").filter { !$0.allSatisfy(\.isWhitespace) }

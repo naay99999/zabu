@@ -10,6 +10,9 @@ public enum NumberReader {
     private struct Mention {
         var range: Range<Int>
         var readings: [Reading]
+        /// How to write it in digits, when it has one likely meaning and models tend to misread the words.
+        var digits: String?
+        var isTime = false
     }
 
     public static func numbers(in text: String) -> Set<Decimal> {
@@ -23,6 +26,23 @@ public enum NumberReader {
             let isExplained = mention.readings.contains { $0.allSatisfy { !$0.isDisjoint(with: known) } }
             return isExplained ? nil : string(scalars[mention.range])
         }
+    }
+
+    /// Writes spoken numbers above ten, and clock times if asked, in digits: แสนห้า becomes 150,000.
+    public static func writingDigits(in text: String, times: Bool) -> String {
+        let scalars = Array(text.unicodeScalars)
+        var output = String.UnicodeScalarView()
+        var position = 0
+        for mention in mentions(in: Array(folded(text).unicodeScalars)) {
+            guard let digits = mention.digits, times || !mention.isTime else { continue }
+            output.append(contentsOf: scalars[position..<mention.range.lowerBound])
+            if let last = output.last, last != " ", last != "\n" { output.append(" ") }
+            output.append(contentsOf: digits.unicodeScalars)
+            position = mention.range.upperBound
+            if position < scalars.count, scalars[position] != " ", scalars[position] != "\n" { output.append(" ") }
+        }
+        output.append(contentsOf: scalars[position...])
+        return String(output)
     }
 
     // MARK: - Reading
@@ -78,60 +98,91 @@ public enum NumberReader {
     }
 
     private static func number(in text: [Unicode.Scalar], at start: Int, boundaries: Set<Int>) -> Mention? {
-        if let time = namedTime(in: text, at: start) { return time }
+        for (name, hours, hour) in namedTimes {
+            if let end = matches(name, text, start) {
+                return time(hours, spoken: hour, range: start..<end, text, boundaries: boundaries)
+            }
+        }
 
         let afterPrefix = ["บ่าย", "ตี"].lazy.compactMap { prefix in
             matches(prefix, text, start).map { (prefix, skippingSpaces(text, $0)) }
         }.first
         let (prefix, numberStart) = afterPrefix ?? ("", start)
-        guard let (range, values, isPlainOne) = run(in: text, at: numberStart, boundaries: boundaries, afterPrefix: !prefix.isEmpty)
+        guard let (range, values, atoms) = run(in: text, at: numberStart, boundaries: boundaries, afterPrefix: !prefix.isEmpty)
         else { return nil }
 
-        var readings = values
+        let next = skippingSpaces(text, range.upperBound)
+        let hours = values.filter { $0 >= 1 && $0 <= 12 }
+        let hour = hours.count == 1 ? hours.first.map { NSDecimalNumber(decimal: $0).intValue } : nil
+        if prefix == "บ่าย" {
+            let end = matches("โมง", text, next) ?? range.upperBound
+            return time(values.union(hours.map { $0 + 12 }), spoken: hour.map { $0 + 12 }, range: start..<end, text, boundaries: boundaries)
+        }
+        if prefix == "ตี" {
+            return time(values, spoken: hour, range: start..<range.upperBound, text, boundaries: boundaries)
+        }
+        if let end = matches("ทุ่ม", text, next) {
+            return time(Set(hours.flatMap { [$0 + 18, $0 + 6] }), spoken: hour.map { $0 + 18 }, range: start..<end, text, boundaries: boundaries)
+        }
+        if let end = matches("โมง", text, next) {
+            let rest = skippingSpaces(text, end)
+            if let end = matches("เช้า", text, rest) {
+                // The old way of counting starts again at six: สามโมงเช้า is nine.
+                return time(values.union(hours.filter { $0 < 6 }.map { $0 + 6 }), spoken: hour.flatMap { $0 >= 6 ? $0 : nil },
+                            range: start..<end, text, boundaries: boundaries)
+            }
+            let afternoon = values.union(hours.filter { $0 < 7 }.map { $0 + 12 })
+            if let end = matches("เย็น", text, rest) {
+                return time(afternoon, spoken: hour.map { $0 + 12 }, range: start..<end, text, boundaries: boundaries)
+            }
+            return time(afternoon, spoken: hour.flatMap { $0 > 6 ? $0 : nil }, range: start..<end, text, boundaries: boundaries)
+        }
+
+        // อีกครั้งหนึ่ง and หน่อยนึง count nothing.
+        if atoms.count == 1, case .number(1, isWord: true) = atoms[0] { return nil }
+        let isHalved = matches("ครึ่ง", text, next) != nil
+        return Mention(
+            range: range, readings: isHalved ? [[values], [Set(values.map { $0 + 0.5 })]] : [[values]],
+            digits: isHalved ? nil : digits(for: values, atoms: atoms))
+    }
+
+    private static let namedTimes: [(name: String, hours: Set<Decimal>, hour: Int?)] = [
+        ("เที่ยงคืน", [0, 12, 24], nil), ("เที่ยง", [12], nil), ("บ่ายโมง", [13, 1], 13),
+    ]
+
+    /// A clock time, with the minutes that may follow the hour. `spoken` is the hour of the day when that is certain.
+    private static func time(
+        _ hours: Set<Decimal>, spoken hour: Int?, range: Range<Int>, _ text: [Unicode.Scalar], boundaries: Set<Int>
+    ) -> Mention {
+        var minute = 0
         var end = range.upperBound
         let next = skippingSpaces(text, end)
-        let hours = values.filter { $0 >= 1 && $0 <= 12 }
-        if prefix == "บ่าย" {
-            readings.formUnion(hours.map { $0 + 12 })
-            if let after = matches("โมง", text, next) { end = after }
-        } else if let after = matches("ทุ่ม", text, next) {
-            readings = Set(hours.flatMap { [$0 + 18, $0 + 6] })
-            end = after
-        } else if let after = matches("โมง", text, next) {
-            let rest = skippingSpaces(text, after)
-            if matches("เช้า", text, rest) != nil {
-                readings.formUnion(hours.filter { $0 < 6 }.map { $0 + 6 })
-            } else {
-                readings.formUnion(hours.filter { $0 < 7 }.map { $0 + 12 })
+        if let half = matches("ครึ่ง", text, next), matches("ชั่วโมง", text, half) == nil {
+            (minute, end) = (30, half)
+        } else if let (minutes, values, _) = run(in: text, at: next, boundaries: boundaries, afterPrefix: true),
+                  values.count == 1, let value = values.first, value > 0, value < 60 {
+            let unit = matches("นาที", text, skippingSpaces(text, minutes.upperBound))
+            // Without a unit the minutes have to follow at once: in บ่ายสอง 20 คน they are people.
+            if unit != nil || next == end {
+                (minute, end) = (NSDecimalNumber(decimal: value).intValue, unit ?? minutes.upperBound)
             }
-            end = after
-        } else if prefix.isEmpty, isPlainOne {
-            // อีกครั้งหนึ่ง and หน่อยนึง count nothing.
-            return nil
         }
-        return Mention(range: start..<end, readings: withHalf(readings, text, end))
+        return Mention(
+            range: range.lowerBound..<end, readings: [minute == 0 ? [hours] : [hours, [Decimal(minute)]]],
+            digits: hour.map { String(format: "%02d:%02d น.", $0, minute) }, isTime: true)
     }
 
-    private static func namedTime(in text: [Unicode.Scalar], at start: Int) -> Mention? {
-        let names: [(String, Set<Decimal>)] = [
-            ("เที่ยงคืน", [0, 12, 24]), ("เที่ยง", [12]), ("บ่ายโมง", [13, 1]),
-        ]
-        for (name, hours) in names {
-            if let end = matches(name, text, start) { return Mention(range: start..<end, readings: withHalf(hours, text, end)) }
-        }
-        return nil
-    }
-
-    /// ครึ่ง adds thirty minutes to a time. It is listed as another reading, so 30 becomes a known number.
-    private static func withHalf(_ values: Set<Decimal>, _ text: [Unicode.Scalar], _ end: Int) -> [Reading] {
-        guard matches("ครึ่ง", text, skippingSpaces(text, end)) != nil else { return [[values]] }
-        return [[values], [[30]], [Set(values.map { $0 + 0.5 })]]
+    private static func digits(for values: Set<Decimal>, atoms: [Atom]) -> String? {
+        guard values.count == 1, let value = values.first, atoms.count > 1 else { return nil }
+        // สามแสน is as clear as it gets.
+        if value >= 10_000, case .unit = atoms.last { return nil }
+        return value.formatted(.number.locale(Locale(identifier: "en_US")).grouping(value < 10_000 ? .never : .automatic))
     }
 
     /// A number in digits, in words, or mixed as in 5 ล้าน.
     private static func run(
         in text: [Unicode.Scalar], at start: Int, boundaries: Set<Int>, afterPrefix: Bool
-    ) -> (Range<Int>, Set<Decimal>, isPlainOne: Bool)? {
+    ) -> (Range<Int>, Set<Decimal>, [Atom])? {
         guard afterPrefix || startsNumeral(text, start) || boundaries.contains(start) else { return nil }
         var atoms: [Atom] = []
         var position = start
@@ -162,9 +213,7 @@ public enum NumberReader {
             let isTime = matches("ทุ่ม", text, next) != nil || matches("โมง", text, next) != nil
             guard isTime || boundaries.contains(lastWordEnd) else { return nil }
         }
-        var isPlainOne = false
-        if atoms.count == 1, case .number(1, isWord: true) = atoms[0] { isPlainOne = true }
-        return (start..<lastWordEnd, values(of: atoms), isPlainOne)
+        return (start..<lastWordEnd, values(of: atoms), atoms)
     }
 
     private static func values(of atoms: [Atom]) -> Set<Decimal> {

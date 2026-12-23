@@ -35,4 +35,10 @@ import Testing
     @Test func removesAnEmptyThinkBlock() {
         #expect(judge("แก้โค้ด", "<think>\n\n</think>\n\nแก้โค้ด") == .good("แก้โค้ด"))
     }
+
+    @Test func tidiesSpaces() {
+        #expect(judge("แก้ bug แล้ว test", "1. แก้ bug  \n2. test") == .good("1. แก้ bug\n2. test"))
+        #expect(judge("ใช้ React", "ใช้ Reactครับ") == .good("ใช้ React ครับ"))
+        #expect(judge("ใช้ React", "ใช้ Reactนะคะ") == .good("ใช้ React นะคะ"))
+    }
 }

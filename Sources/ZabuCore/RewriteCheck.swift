@@ -21,6 +21,8 @@ public enum RewriteCheck {
     public static func judge(original: String, result: String) -> Verdict {
         let result = result
             .replacing(#/^\s*<think>\s*</think>/#, with: "")
+            .replacing(#/[ \t]+(?=\n)/#, with: "")
+            .replacing(#/([A-Za-z0-9])(ครับ|ค่ะ|คะ|นะครับ|นะคะ)/#) { "\($0.1) \($0.2)" }
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !result.isEmpty, result.count <= original.count * 2 + 40,
               !["<think", "</think", "<|", "<dictation", "</dictation"].contains(where: result.contains)
