@@ -20,6 +20,10 @@ import ZabuSystem
     private var signals: [any DispatchSourceSignal] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if CommandLine.arguments.contains("--self-test-rewrite") {
+            Task { exit(await model.selfTestRewriting() ? 0 : 1) }
+            return
+        }
         // `kill` and Ctrl-C would otherwise end the app without giving the mic key back.
         signals = [SIGTERM, SIGINT].map { number in
             signal(number, SIG_IGN)
@@ -27,6 +31,10 @@ import ZabuSystem
             source.setEventHandler { MainActor.assumeIsolated { NSApp.terminate(nil) } }
             source.resume()
             return source
+        }
+        model.showModels = { [weak self] in
+            self?.model.settingsTab = .models
+            self?.windows.show(.settings)
         }
         Task {
             await model.start()
@@ -47,7 +55,7 @@ import ZabuSystem
 
 /// Plain windows, because a menu bar app has no scene that is always there to open them from.
 @MainActor final class Windows {
-    enum Kind: CaseIterable { case onboarding, settings, correction }
+    enum Kind: CaseIterable { case onboarding, settings, correction, history, about }
 
     private let model: AppModel
     private var open: [Kind: NSWindow] = [:]
@@ -76,16 +84,23 @@ import ZabuSystem
             window = NSWindow(contentViewController: NSHostingController(rootView: OnboardingView(model: model) { [weak self] in self?.close(.onboarding) }))
             window.title = "เริ่มใช้ Zabu"
         case .settings:
-            window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
+            window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model) { [weak self] in self?.show(.history) }))
             window.title = "ตั้งค่า Zabu"
         case .correction:
             let view = CorrectionView(
-                model: model, original: model.controller.lastTranscript ?? "",
-                replacements: model.controller.lastReplacements) { [weak self] in self?.close(.correction) }
+                model: model, original: model.lastEntry?.transcript ?? "",
+                replacements: model.lastEntry?.replacements ?? []) { [weak self] in self?.close(.correction) }
             window = NSWindow(contentViewController: NSHostingController(rootView: view))
             window.title = "แก้ข้อความล่าสุด"
+        case .history:
+            window = NSWindow(contentViewController: NSHostingController(rootView: HistoryView(model: model)))
+            window.title = "ประวัติ"
+            window.setContentSize(NSSize(width: 560, height: 560))
+        case .about:
+            window = NSWindow(contentViewController: NSHostingController(rootView: AboutView().frame(width: 460)))
+            window.title = "เกี่ยวกับ Zabu"
         }
-        window.styleMask = [.titled, .closable]
+        window.styleMask = kind == .history ? [.titled, .closable, .miniaturizable, .resizable] : [.titled, .closable]
         window.isReleasedWhenClosed = false
         window.center()
         return window
@@ -101,6 +116,7 @@ extension DictationController.Status {
         case .ready: "พร้อม"
         case .listening: "กำลังฟัง"
         case .transcribing: "กำลังถอดเสียง"
+        case .rewriting: "กำลังเรียบเรียง"
         case .notice(let message): message
         }
     }

@@ -68,4 +68,80 @@ import ZabuSystem
         model.refreshLoginItem()
         #expect(model.loginItemStatus == .needsApproval)
     }
+
+    // MARK: AI key
+
+    @Test func theAIKeyMustDifferFromTheTalkKey() {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let model = AppModel(folder: folder, loginItem: login)
+        let before = model.settings.aiHotkey
+        model.chooseAIKey(model.settings.hotkey)
+        #expect(model.aiHotkeyProblem == "ปุ่มนี้ใช้พูดอยู่แล้ว" && model.settings.aiHotkey == before)
+    }
+
+    @Test func startsWithoutModelsAndDownloadsNothing() async {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let model = AppModel(folder: folder, loginItem: login)
+        await model.speech.refresh()
+        await model.rewriting.refresh()
+        #expect(model.speech.status == .missing && model.rewriting.status == .missing)
+        #expect(model.speech.state == .idle && model.rewriting.state == .idle)
+        #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "Models").path))
+    }
+
+    // MARK: History
+
+    private func entry(_ text: String) -> HistoryEntry { HistoryEntry(transcript: text) }
+    private var historyFile: URL { folder.appending(path: "history.json") }
+
+    @Test func remembersEntriesAcrossStarts() async {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let model = AppModel(folder: folder, loginItem: login)
+        model.remember(entry("หนึ่ง"))
+        model.remember(entry("สอง"))
+        #expect(model.history.map(\.transcript) == ["สอง", "หนึ่ง"])
+        await model.historySaving?.value
+        let again = AppModel(folder: folder, loginItem: login)
+        #expect(again.history.map(\.transcript) == ["สอง", "หนึ่ง"])
+        again.delete(again.history[0].id)
+        await again.historySaving?.value
+        #expect(AppModel(folder: folder, loginItem: login).history.map(\.transcript) == ["หนึ่ง"])
+        again.deleteAllHistory()
+        await again.historySaving?.value
+        #expect(again.history.isEmpty && !FileManager.default.fileExists(atPath: historyFile.path))
+    }
+
+    @Test(arguments: [true, false]) func turningHistoryOffStopsNewEntries(deletes: Bool) async {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let model = AppModel(folder: folder, loginItem: login)
+        model.remember(entry("เก่า"))
+        model.setKeepsHistory(false, deleteExisting: deletes)
+        model.remember(entry("ใหม่"))
+        await model.historySaving?.value
+        #expect(model.history.map(\.transcript) == (deletes ? [] : ["เก่า"]))
+        #expect(AppModel(folder: folder, loginItem: login).history.count == (deletes ? 0 : 1))
+    }
+
+    @Test func aHistoryThatCannotBeSavedIsKeptInMemory() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data().write(to: folder)
+        let model = AppModel(folder: folder, loginItem: login)
+        model.remember(entry("ยังเห็นอยู่"))
+        await model.historySaving?.value
+        #expect(model.historyNotSaved && model.history.count == 1)
+        try FileManager.default.removeItem(at: folder)
+        model.remember(entry("อีกอัน"))
+        await model.historySaving?.value
+        #expect(!model.historyNotSaved)
+    }
+
+    @Test func shorteningTheLimitForgetsOldEntries() async {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let model = AppModel(folder: folder, loginItem: login)
+        model.remember(HistoryEntry(date: .now.addingTimeInterval(-10 * 86_400), transcript: "เก่า"))
+        model.remember(entry("ใหม่"))
+        model.update { $0.historyDays = 7 }
+        #expect(model.history.map(\.transcript) == ["ใหม่"])
+        await model.historySaving?.value
+    }
 }

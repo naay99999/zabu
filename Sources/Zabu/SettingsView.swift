@@ -3,14 +3,15 @@ import ZabuCore
 import ZabuSystem
 
 struct SettingsView: View {
-    let model: AppModel
+    @Bindable var model: AppModel
+    var openHistory: () -> Void = {}
 
     var body: some View {
         VStack(spacing: 0) {
             if model.settingsNotSaved { SettingsProblem().padding(.top, 10) }
             tabs
         }
-        .frame(width: 560, height: 480)
+        .frame(width: 580, height: 520)
         // The user can change it in System Settings while this window is open.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             model.refreshLoginItem()
@@ -19,10 +20,15 @@ struct SettingsView: View {
     }
 
     private var tabs: some View {
-        TabView {
-            GeneralSettings(model: model).tabItem { Label("ทั่วไป", systemImage: "gearshape") }
+        TabView(selection: $model.settingsTab) {
+            GeneralSettings(model: model).tabItem { Label("ทั่วไป", systemImage: "gearshape") }.tag(AppModel.SettingsTab.general)
+            AISettings(model: model).tabItem { Label("ปุ่ม AI", systemImage: "sparkles") }.tag(AppModel.SettingsTab.ai)
             VocabularySettings(model: model).tabItem { Label("ศัพท์", systemImage: "character.book.closed") }
-            AboutView().tabItem { Label("เกี่ยวกับ", systemImage: "info.circle") }
+                .tag(AppModel.SettingsTab.words)
+            ModelsSettings(model: model).tabItem { Label("โมเดล", systemImage: "internaldrive") }
+                .tag(AppModel.SettingsTab.models)
+            HistorySettings(model: model, openHistory: openHistory)
+                .tabItem { Label("ประวัติ", systemImage: "clock.arrow.circlepath") }.tag(AppModel.SettingsTab.history)
         }
     }
 }
@@ -70,20 +76,6 @@ private struct GeneralSettings: View {
                     get: { model.settings.movesWithVoice }, set: { on in model.update { $0.movesWithVoice = on } }))
                 .disabled(!model.settings.showsCharacter)
             }
-            Section("โมเดล") {
-                Picker("โหมด", selection: Binding(get: { model.settings.mode }, set: { mode in model.update { $0.mode = mode } })) {
-                    Text("ละเอียด (แนะนำ)").tag(EngineMode.accurate)
-                    Text("เร็ว").tag(EngineMode.fast)
-                }
-                Text("โหมดละเอียดเขียนคำอังกฤษได้ถูกต้องกว่า โหมดเร็วตอบไวกว่าเล็กน้อย").font(.caption).foregroundStyle(.secondary)
-                HStack {
-                    ModelDownloadView(model: model)
-                    Spacer()
-                    if model.modelStatus == .ready {
-                        Button("ลบโมเดล", role: .destructive) { Task { await model.deleteModel() } }
-                    }
-                }
-            }
             Section("การเปิดแอป") {
                 Toggle("เปิด Zabu เมื่อเข้าเครื่อง", isOn: Binding(
                     get: { model.loginItemStatus != .off }, set: { model.setOpensAtLogin($0) }))
@@ -121,7 +113,7 @@ struct VocabularySettings: View {
             Section {
                 ZabuBanner(.greeting) {
                     Text(count == 0 ? "ซาบูยังไม่รู้จักคำของคุณ" : "ซาบูจำคำของคุณได้ \(count) คำแล้ว").font(.headline)
-                    Text("แก้คำที่ผิดจากเมนู “แก้ข้อความล่าสุด” หรือเพิ่มเองด้านล่าง").foregroundStyle(.secondary)
+                    Text("แก้คำที่ผิดในหน้าต่างประวัติ หรือเพิ่มเองด้านล่าง").foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 6)
             }
@@ -198,8 +190,8 @@ struct AboutView: View {
             Text("โมเดลเรียบเรียง").font(.headline)
             Text("Typhoon 2.5 โดย SCB 10X แปลงเป็น MLX โดย tawankri ใช้สัญญาอนุญาต Apache 2.0 ทำงานด้วย MLX และ mlx-swift-lm (MIT) กับ swift-transformers (Apache 2.0)")
             Link("ไฟล์ MLX", destination: URL(string: "https://huggingface.co/tawankri/typhoon2.5-qwen3-4b-mlx-4Bit")!)
-            Spacer()
         }
+        .fixedSize(horizontal: false, vertical: true)
         .padding(24)
         .frame(maxWidth: .infinity, alignment: .leading)
     }

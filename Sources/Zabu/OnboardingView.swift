@@ -32,12 +32,19 @@ struct OnboardingView: View {
             step(2, "Accessibility", "ใช้วางข้อความลงในแอปที่คุณกำลังใช้", isDone: model.hasAccessibility) {
                 Button("เปิด System Settings…") { model.requestAccessibility() }
             }
-            step(3, "โมเดลภาษา", "ดาวน์โหลดครั้งเดียว", isDone: model.modelStatus == .ready) {
-                ModelDownloadView(model: model)
+            step(3, "โมเดลภาษา", "ดาวน์โหลดครั้งเดียว", isDone: model.speech.status == .ready) {
+                ModelDownloadView(downloads: model.speech)
             }
             step(4, "ปุ่มลัด", "กดค้างแล้วพูด หรือแตะหนึ่งครั้งเพื่อพูดยาว กด Esc เพื่อยกเลิก", isDone: model.hotkeyIsActive) {
                 HotkeyPicker(model: model)
             }
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("ปุ่ม AI เรียบเรียงสิ่งที่พูดให้เป็นคำสั่งหรือข้อความที่อ่านง่าย จะดาวน์โหลดตอนนี้หรือทีหลังก็ได้")
+                ModelDownloadView(downloads: model.rewriting)
+                Text("ซาบูเก็บประวัติข้อความไว้ในเครื่องนี้ \(model.settings.historyDays) วัน ปิดได้ในหน้าตั้งค่า")
+            }
+            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
 
             HStack {
                 Spacer()

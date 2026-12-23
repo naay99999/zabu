@@ -61,7 +61,7 @@ struct StatusBar: View {
             // Two lines are visible, so there is no need to lay out a whole speech.
             BarText(
                 text: (presentation.live ?? LiveText(settled: presentation.message)).end(keeping: 300, step: 200),
-                hint: presentation.hint
+                hint: presentation.hint, badge: presentation.badge
             ).equatable()
         }
         .padding(EdgeInsets(top: 7, leading: 10, bottom: 7, trailing: 18))
@@ -79,6 +79,7 @@ struct BarText: View, Equatable {
 
     let text: LiveText
     let hint: String?
+    var badge: String?
 
     var body: some View {
         let size = Self.size(of: text.settled + text.tentative, width: Self.maxWidth)
@@ -89,7 +90,13 @@ struct BarText: View, Equatable {
                 // The newest words are at the end, so older lines leave at the top.
                 .frame(width: size.width, height: min(size.height, 2 * Self.lineHeight), alignment: .bottomLeading)
                 .clipped()
-            if let hint { Text(hint).font(.caption).foregroundStyle(.secondary) }
+            if hint != nil || badge != nil {
+                HStack(spacing: 6) {
+                    if let badge { Label(badge, systemImage: "sparkles").labelStyle(.titleAndIcon) }
+                    if let hint { Text(hint) }
+                }
+                .font(.caption).foregroundStyle(.secondary)
+            }
         }
     }
 

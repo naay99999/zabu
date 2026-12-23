@@ -53,7 +53,7 @@ enum MenuBarIcon {
                         cornerSize: CGSize(width: 10, height: 10))
                 }
             }
-        case .transcribing, .loadingModel:
+        case .transcribing, .rewriting, .loadingModel:
             return ZabuShapes.dots(y: 122, radius: 17, x: [114, 164, 214])
         case .needsSetup, .loadFailed, .notice:
             var path = ZabuShapes.dots(y: 160, radius: 17, x: [164])

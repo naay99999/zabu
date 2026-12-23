@@ -44,8 +44,8 @@ import ZabuCore
             $0.vocabulary = [.init(term: "branch", aliases: ["บาส", "บรานช์"]), .init(term: "Redux", aliases: ["รีดัก"])]
         }
         let broken = try model("broken")
-        broken.startDownload()
-        while broken.download == .running(0) { try await Task.sleep(for: .milliseconds(10)) }
+        broken.speech.start()
+        while broken.speech.state == .running(0) { try await Task.sleep(for: .milliseconds(10)) }
         broken.hotkeyProblem = "มีแอปอื่นเปลี่ยนการทำงานของปุ่มไมค์ไว้แล้ว เลือกปุ่มอื่นแทน"
 
         let one = CorrectionView(model: taught, original: "สร้างบาสใหม่", replacements: []) {}
@@ -55,7 +55,23 @@ import ZabuCore
         try photograph(SampleBar(done: {}, cancel: {}), "w0-sample-bar")
         try photograph(VocabularySettings(model: taught).frame(width: 560, height: 480), "w4-words")
         try photograph(VocabularySettings(model: empty).frame(width: 560, height: 480), "w5-no-words")
-        try photograph(AboutView().frame(width: 560, height: 480), "w6-about")
+        try photograph(AboutView().frame(width: 460), "w6-about")
+        let used = try model("used")
+        let day = 86_400.0
+        used.remember(HistoryEntry(date: .now - 3 * day, transcript: "นัดประชุมทีมวันศุกร์ตอนบ่ายสาม"))
+        used.remember(HistoryEntry(date: .now - day, transcript: "พรุ่งนี้ไม่ว่าง อย่าเพิ่งนัดใครนะ", rewrite: "พรุ่งนี้ไม่ว่างครับ รบกวนอย่าเพิ่งนัดใครนะครับ", mode: .polite))
+        used.remember(HistoryEntry(transcript: String(repeating: "ช่วยแก้ bug หน้า login แล้วเปิด pull request ให้ด้วย ", count: 14)))
+        used.remember(HistoryEntry(
+            transcript: "เปิดไฟล์ config ดูก่อนว่า port อะไร แล้วเปลี่ยนเป็น 8080 จากนั้น restart server",
+            rewrite: "1. เปิดไฟล์ config ดูว่า port อะไร\n2. เปลี่ยนเป็น 8080\n3. restart server", mode: .prompt))
+        func sized(_ view: some View) -> some View { view.frame(width: 580, height: 520) }
+        try photograph(sized(AISettings(model: used)), "h1-ai")
+        try photograph(sized(ModelsSettings(model: used)), "h2-models")
+        try photograph(sized(HistorySettings(model: used)), "h3-history-settings")
+        try photograph(sized(HistoryView(model: used)), "h4-history")
+        try photograph(sized(HistoryView(model: used, query: "8080")), "h5-search")
+        try photograph(sized(HistoryView(model: used, query: "ไม่มีคำนี้")), "h6-nothing-found")
+        try photograph(sized(HistoryView(model: empty)), "h7-empty")
         try photograph(one, "w7-correction-unchanged")
         try photograph(CorrectionView(model: taught, original: "สร้าง บาส ใหม่", edited: "สร้าง branch ใหม่", replacements: []) {}, "w8-correction-one")
         try photograph(CorrectionView(
@@ -123,6 +139,8 @@ import ZabuCore
                 pose: .listening, message: "", showsLevel: true,
                 live: LiveText(settled: "ช่วยแก้ bug หน้า login แล้วเปิด pull request เพิ่ม test ให้ครบก่อน จากนั้นช่วยสรุปว่าแก้อะไรไปบ้าง", tentative: " ส่งใน Slack"),
                 hint: "แตะ F5 เมื่อพูดจบ")),
+            ("6-ai", .init(pose: .listening, message: "กำลังฟัง", showsLevel: true, badge: "คำสั่ง AI")),
+            ("7-rewriting", .init(pose: .writing, message: "กำลังเรียบเรียง", showsLevel: false, hint: "กด Esc เพื่อยกเลิก", badge: "สุภาพ")),
             ("4-writing", .init(pose: .writing, message: "กำลังเขียน", showsLevel: false)),
             ("5-problem", .init(pose: .problem, message: "โหลดโมเดลไม่สำเร็จ เปิดเมนู Zabu เพื่อลองใหม่", showsLevel: false)),
         ]

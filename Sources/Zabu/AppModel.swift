@@ -1,27 +1,32 @@
 import AppKit
 import Observation
 import ZabuCore
+import ZabuRewrite
 import ZabuSpeech
 import ZabuSystem
 
 /// Owns every long-lived part of the app and keeps them in step with the settings.
 @MainActor @Observable final class AppModel {
-    enum Download: Equatable {
-        case idle
-        case running(Double)
-        case failed(String)
-    }
+    enum SettingsTab { case general, ai, words, models, history }
 
     let controller: DictationController
     let devVocabulary = (try? DevVocabulary.load()) ?? []
 
     private(set) var settings: UserSettings
-    private(set) var download = Download.idle
-    private(set) var modelStatus = ModelStore.Status.missing
+    let speech: ModelDownloads
+    let rewriting: ModelDownloads
+    var settingsTab = SettingsTab.general
     private(set) var hasMicrophone = false
     private(set) var hasAccessibility = false
     private(set) var hotkeyIsActive = false
+    private(set) var aiHotkeyIsActive = false
     var hotkeyProblem: String?
+    private(set) var aiHotkeyProblem: String?
+    /// Newest first.
+    private(set) var history: [HistoryEntry]
+    private(set) var historyNotSaved = false
+    /// Stays available with the history turned off.
+    private(set) var lastEntry: HistoryEntry?
     /// The latest change works now but will be gone after a restart.
     private(set) var settingsNotSaved = false
     private(set) var loginItemStatus: LoginItemStatus
@@ -30,17 +35,20 @@ import ZabuSystem
     @ObservationIgnored private let loginItem: any LoginItem
 
     @ObservationIgnored private let settingsStore: SettingsStore
-    @ObservationIgnored private let store: ModelStore
+    @ObservationIgnored private let historyStore: HistoryStore
+    @ObservationIgnored private(set) var historySaving: Task<Void, Never>?
+    @ObservationIgnored private var historyIsUnsaved = false
+    /// Called when the user needs to see the models page.
+    @ObservationIgnored var showModels: (() -> Void)?
     @ObservationIgnored private let engine: VisaiEngine
+    @ObservationIgnored private let rewriter: RewriterHost
     @ObservationIgnored private let recorder = AudioRecorder()
     @ObservationIgnored private let character: CharacterPanel
     @ObservationIgnored private let positionPicker = PositionPicker()
     @ObservationIgnored private let hotkeys = HotkeyCenter()
     @ObservationIgnored private let remapper = KeyRemapper()
-    @ObservationIgnored private var downloadTask: Task<Void, Never>?
 
-    var isSetUp: Bool { hasMicrophone && hasAccessibility && modelStatus == .ready && hotkeyIsActive }
-    var modelSize: Int64 { store.manifest.totalSize }
+    var isSetUp: Bool { hasMicrophone && hasAccessibility && speech.status == .ready && hotkeyIsActive }
 
     init(folder: URL = .applicationSupportDirectory.appending(path: "Zabu"), loginItem: any LoginItem = SystemLoginItem()) {
         self.loginItem = loginItem
@@ -51,20 +59,31 @@ import ZabuSystem
         let engine = VisaiEngine(modelDirectory: store.modelDirectory, compiledCache: store.compiledCache, mode: settings.mode)
         self.settingsStore = settingsStore
         self.settings = settings
-        self.store = store
         self.engine = engine
+        speech = ModelDownloads(store: store)
+        let historyStore = HistoryStore(url: folder.appending(path: "history.json"))
+        self.historyStore = historyStore
+        history = historyStore.load(days: settings.historyDays)
+
+        let typhoon = ModelStore(
+            root: folder.appending(path: "Models"), folder: "typhoon2.5-4b", keepsCompiledCopy: false, manifest: .typhoon)
+        let rewriting = ModelDownloads(store: typhoon)
+        self.rewriting = rewriting
+        let rewriter = RewriterHost(TyphoonRewriter(modelDirectory: typhoon.modelDirectory))
+        self.rewriter = rewriter
 
         // The controller reads the settings of a model that does not exist yet, so it goes through a box.
         let current = SettingsBox(settings)
         settingsBox = current
         controller = DictationController(
-            engine: engine, recorder: recorder, inserter: TextInserter(), settings: { current.value })
+            engine: engine, recorder: recorder, inserter: TextInserter(), settings: { current.value },
+            rewriter: rewriter, rewriterStatus: { rewriting.status == .ready ? .ready : .missing })
 
         character = CharacterPanel(stage: CharacterStage { [controller] in controller.level() })
 
         recorder.onInterrupted = { [controller] in controller.interrupted($0) }
-        hotkeys.onPress = { [controller] in controller.press(at: $0) }
-        hotkeys.onRelease = { [controller] in controller.release(at: $0) }
+        hotkeys.onPress = { [controller] in controller.press($0, at: $1) }
+        hotkeys.onRelease = { [controller] in controller.release($0, at: $1) }
         hotkeys.onEscape = { [controller] in controller.cancel() }
         hotkeys.onFnChord = { [controller] in controller.usedInShortcut() }
         controller.onActivityChange = { [hotkeys, positionPicker] isActive in
@@ -73,6 +92,17 @@ import ZabuSystem
             if isActive { positionPicker.close() }
         }
         controller.onNotice = { CharacterPanel.announce($0) }
+        controller.onEntry = { [weak self] in self?.remember($0) }
+        controller.onRewriterMissing = { [weak self] in self?.showModels?() }
+        speech.onReady = { [controller] in await controller.load() }
+        speech.willDelete = { [controller, engine] in
+            controller.unload()
+            await engine.unload()
+        }
+        rewriting.willDelete = { [controller] in
+            if controller.activeMode != nil { controller.cancel() }
+            await rewriter.unload()
+        }
         applyBarSettings()
         character.prepare()
         character.follow { [weak self] in self?.presentation }
@@ -80,8 +110,9 @@ import ZabuSystem
 
     private var presentation: Presentation? {
         .on(
-            controller.activity, keyName: Shortcut.shortName(of: settings.hotkey),
-            showsCharacter: settings.showsCharacter, live: controller.liveText)
+            controller.activity,
+            keyName: Shortcut.shortName(of: controller.activeMode == nil ? settings.hotkey : settings.aiHotkey),
+            showsCharacter: settings.showsCharacter, live: controller.liveText, mode: controller.activeMode)
     }
 
     private func applyBarSettings() {
@@ -105,8 +136,10 @@ import ZabuSystem
     func start() async {
         refreshPermissions()
         activateHotkey()
-        modelStatus = await store.status()
-        if modelStatus == .ready { await controller.load() }
+        activateAIKey()
+        await rewriting.refresh()
+        await speech.refresh()
+        if speech.status == .ready { await controller.load() }
     }
 
     /// Gives the mic key back. Safe to call more than once.
@@ -114,13 +147,14 @@ import ZabuSystem
         controller.cancel()
         remapper.restore()
         if settingsNotSaved { try? settingsStore.save(settings) }
+        if historyIsUnsaved { try? historyStore.save(history) }
     }
 
     func update(_ change: (inout UserSettings) -> Void) {
         var updated = settings
         change(&updated)
         guard updated != settings else { return }
-        let modeChanged = updated.mode != settings.mode
+        let modeChanged = updated.mode != settings.mode, daysChanged = updated.historyDays != settings.historyDays
         settings = updated
         settingsBox.value = updated
         applyBarSettings()
@@ -130,6 +164,7 @@ import ZabuSystem
         } catch {
             settingsNotSaved = true
         }
+        if daysChanged { changeHistory { $0 = $0.recent(days: updated.historyDays, now: .now) } }
         if modeChanged { Task { [engine] in await engine.setMode(updated.mode) } }
     }
 
@@ -138,8 +173,10 @@ import ZabuSystem
     /// Switches keys and keeps the previous one when the new one is not available.
     func choose(_ hotkey: Hotkey) {
         let previous = settings
+        // The new key may be the one the AI key has now.
+        try? hotkeys.register(nil, for: .rewrite)
         update {
-            $0.hotkey = hotkey
+            $0.changeHotkey(to: hotkey)
             if hotkey == .micKey { $0.micKeyConsent = true }
         }
         if !activateHotkey() {
@@ -147,6 +184,52 @@ import ZabuSystem
             update { $0 = previous }
             activateHotkey()
             hotkeyProblem = problem
+        }
+        activateAIKey()
+    }
+
+    func chooseAIKey(_ hotkey: Hotkey) {
+        guard hotkey != settings.hotkey else {
+            aiHotkeyProblem = "ปุ่มนี้ใช้พูดอยู่แล้ว"
+            return
+        }
+        let previous = settings.aiHotkey
+        update { $0.aiHotkey = hotkey }
+        if !activateAIKey() {
+            let problem = aiHotkeyProblem
+            update { $0.aiHotkey = previous }
+            activateAIKey()
+            aiHotkeyProblem = problem
+        }
+    }
+
+    /// A problem here never affects the talk key.
+    @discardableResult private func activateAIKey() -> Bool {
+        aiHotkeyProblem = nil
+        let hotkey = settings.aiHotkey
+        // ⌥F5 exists only once the mic key is Zabu's.
+        if hotkey == .optionMicKey, !(hotkeyIsActive && settings.hotkey == .micKey) {
+            try? hotkeys.register(nil, for: .rewrite)
+            aiHotkeyIsActive = false
+            return true
+        }
+        do {
+            try hotkeys.register(hotkey, for: .rewrite)
+            aiHotkeyIsActive = true
+            return true
+        } catch {
+            aiHotkeyProblem = Self.describe(error)
+            aiHotkeyIsActive = false
+            return false
+        }
+    }
+
+    private static func describe(_ error: any Error) -> String {
+        switch error {
+        case KeyRemap.Failure.conflict: "มีแอปอื่นเปลี่ยนการทำงานของปุ่มไมค์ไว้แล้ว เลือกปุ่มอื่นแทน"
+        case HotkeyError.accessibilityRequired: "ปุ่ม Fn ต้องได้รับสิทธิ์ Accessibility ก่อน"
+        case HotkeyError.unavailable: "ปุ่มนี้ถูกแอปอื่นใช้อยู่ เลือกปุ่มอื่นแทน"
+        default: "ตั้งปุ่มนี้ไม่ได้ เลือกปุ่มอื่นแทน"
         }
     }
 
@@ -160,19 +243,13 @@ import ZabuSystem
         }
         do {
             if hotkey == .micKey { try remapper.apply() }
-            try hotkeys.register(hotkey)
+            try hotkeys.register(hotkey, for: .dictate)
             // Also clears a mapping left behind by a crash.
             if hotkey != .micKey { remapper.restore() }
             hotkeyIsActive = true
             return true
-        } catch KeyRemap.Failure.conflict {
-            hotkeyProblem = "มีแอปอื่นเปลี่ยนการทำงานของปุ่มไมค์ไว้แล้ว เลือกปุ่มอื่นแทน"
-        } catch HotkeyError.accessibilityRequired {
-            hotkeyProblem = "ปุ่ม Fn ต้องได้รับสิทธิ์ Accessibility ก่อน"
-        } catch HotkeyError.unavailable {
-            hotkeyProblem = "ปุ่มนี้ถูกแอปอื่นใช้อยู่ เลือกปุ่มอื่นแทน"
         } catch {
-            hotkeyProblem = "ตั้งปุ่มนี้ไม่ได้ เลือกปุ่มอื่นแทน"
+            hotkeyProblem = Self.describe(error)
         }
         if hotkey == .micKey { remapper.restore() }
         hotkeyIsActive = false
@@ -201,6 +278,7 @@ import ZabuSystem
         if accessibility != hasAccessibility {
             hasAccessibility = accessibility
             if accessibility, settings.hotkey == .fn, !hotkeyIsActive { activateHotkey() }
+            if accessibility, settings.aiHotkey == .fn, !aiHotkeyIsActive { activateAIKey() }
         }
     }
 
@@ -221,56 +299,51 @@ import ZabuSystem
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)")!)
     }
 
-    // MARK: Model
-
-    func startDownload() {
-        guard downloadTask == nil else { return }
-        download = .running(0)
-        let total = Double(modelSize)
-        let (progress, continuation) = AsyncStream.makeStream(of: Int64.self, bufferingPolicy: .bufferingNewest(1))
-        downloadTask = Task {
-            let display = Task {
-                for await bytes in progress { download = .running(Double(bytes) / total) }
-            }
-            do {
-                try await store.download { continuation.yield($0) }
-                continuation.finish()
-                await display.value
-                download = .idle
-            } catch {
-                continuation.finish()
-                await display.value
-                download = Task.isCancelled ? .idle : .failed(Self.describe(error))
-            }
-            downloadTask = nil
-            modelStatus = await store.status()
-            if modelStatus == .ready { await controller.load() }
-        }
+    /// For release checks: rewrites one made-up sentence with the files and shaders this copy of the app would use.
+    func selfTestRewriting() async -> Bool {
+        let started = ContinuousClock.now
+        let result = try? await rewriter.rewrite("ช่วยแก้ เอ่อ file login หน่อย", mode: .prompt, ending: .none)
+        let isGood = result?.contains("login") == true
+        print(isGood ? "ok" : "failed", ContinuousClock.now - started)
+        return isGood
     }
 
-    func cancelDownload() {
-        downloadTask?.cancel()
+    // MARK: History
+
+    func remember(_ entry: HistoryEntry) {
+        lastEntry = entry
+        guard settings.keepsHistory else { return }
+        changeHistory { $0 = ([entry] + $0).recent(days: settings.historyDays, now: .now) }
     }
 
-    func deleteModel() async {
-        controller.unload()
-        await engine.unload()
-        do {
-            try await store.delete()
-            download = .idle
-        } catch {
-            download = .failed("ลบโมเดลไม่สำเร็จ")
-        }
-        modelStatus = await store.status()
+    func delete(_ id: HistoryEntry.ID) {
+        if lastEntry?.id == id { lastEntry = nil }
+        changeHistory { $0.removeAll { $0.id == id } }
     }
 
-    private static func describe(_ error: any Error) -> String {
-        switch error {
-        case ModelStoreError.checksumMismatch: "ไฟล์ที่ดาวน์โหลดเสียหาย กดดาวน์โหลดอีกครั้ง"
-        case ModelStoreError.notEnoughDisk(let needed):
-            "พื้นที่ว่างไม่พอ ต้องมีอย่างน้อย \(needed.formatted(.byteCount(style: .file)))"
-        case ModelStoreError.http(let status): "เซิร์ฟเวอร์ตอบกลับผิดพลาด (\(status)) ลองใหม่ภายหลัง"
-        default: "ดาวน์โหลดไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่ ระบบจะทำต่อจากเดิม"
+    func deleteAllHistory() {
+        lastEntry = nil
+        changeHistory { $0 = [] }
+    }
+
+    func setKeepsHistory(_ on: Bool, deleteExisting: Bool) {
+        update { $0.keepsHistory = on }
+        if deleteExisting { deleteAllHistory() }
+    }
+
+    /// Saves in the background, one version after the other.
+    private func changeHistory(_ change: (inout [HistoryEntry]) -> Void) {
+        change(&history)
+        historyIsUnsaved = true
+        let entries = history, previous = historySaving
+        historySaving = Task { [historyStore] in
+            await previous?.value
+            let isSaved = await Task.detached {
+                // Also removes a damaged file that was set aside.
+                (try? entries.isEmpty ? historyStore.deleteAll() : historyStore.save(entries)) != nil
+            }.value
+            historyNotSaved = !isSaved
+            if isSaved, entries == history { historyIsUnsaved = false }
         }
     }
 }

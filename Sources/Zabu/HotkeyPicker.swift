@@ -4,25 +4,51 @@ import ZabuSystem
 
 struct HotkeyPicker: View {
     let model: AppModel
+
+    var body: some View {
+        KeyPicker(
+            current: model.hotkeyIsActive ? Shortcut.name(of: model.settings.hotkey) : "ยังไม่ได้เลือก",
+            presets: [("ใช้ปุ่มไมค์ (F5)", .micKey), ("ใช้ Fn / 🌐", .fn)],
+            note: "ปุ่มไมค์: ระหว่างเปิด Zabu ปุ่มนี้จะไม่เปิด Dictation และ Siri และจะกลับเป็นเหมือนเดิมเมื่อปิดแอป",
+            problem: model.hotkeyProblem, choose: model.choose)
+    }
+}
+
+struct AIKeyPicker: View {
+    let model: AppModel
+
+    var body: some View {
+        let usual = Hotkey.aiDefault(besides: model.settings.hotkey)
+        KeyPicker(
+            current: model.aiHotkeyIsActive ? Shortcut.name(of: model.settings.aiHotkey) : "ยังใช้ไม่ได้",
+            presets: [("ใช้ \(Shortcut.name(of: usual))", usual)],
+            note: "กดค้างแล้วพูด หรือแตะเพื่อพูดยาว เหมือนปุ่มพูดปกติ",
+            problem: model.aiHotkeyProblem, choose: model.chooseAIKey)
+    }
+}
+
+/// Shows the key in use and lets the user pick another or press one.
+private struct KeyPicker: View {
+    let current: String
+    let presets: [(title: String, hotkey: Hotkey)]
+    let note: String
+    let problem: String?
+    let choose: (Hotkey) -> Void
     @State private var isCapturing = false
     @State private var monitor: Any?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            LabeledContent("ปุ่มที่ใช้อยู่") {
-                Text(model.hotkeyIsActive ? Shortcut.name(of: model.settings.hotkey) : "ยังไม่ได้เลือก")
-            }
+            LabeledContent("ปุ่มที่ใช้อยู่") { Text(current) }
             HStack {
-                Button("ใช้ปุ่มไมค์ (F5)") { choose(.micKey) }
-                Button("ใช้ Fn / 🌐") { choose(.fn) }
+                ForEach(presets, id: \.title) { preset in Button(preset.title) { pick(preset.hotkey) } }
                 Button(isCapturing ? "กดปุ่มที่ต้องการ…" : "กำหนดเอง…") { isCapturing ? stop() : capture() }
             }
-            Text("ปุ่มไมค์: ระหว่างเปิด Zabu ปุ่มนี้จะไม่เปิด Dictation และ Siri และจะกลับเป็นเหมือนเดิมเมื่อปิดแอป")
-                .font(.caption).foregroundStyle(.secondary)
+            Text(note).font(.caption).foregroundStyle(.secondary)
             if isCapturing {
                 Text("กดปุ่ม F หรือปุ่มร่วมกับ ⌥ หรือ ⌃⇧ (กด Esc เพื่อยกเลิก)").font(.caption)
             }
-            if let problem = model.hotkeyProblem {
+            if let problem {
                 Label(problem, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.red)
             }
         }
@@ -30,9 +56,9 @@ struct HotkeyPicker: View {
         .onDisappear(perform: stop)
     }
 
-    private func choose(_ hotkey: Hotkey) {
+    private func pick(_ hotkey: Hotkey) {
         stop()
-        model.choose(hotkey)
+        choose(hotkey)
     }
 
     private func capture() {
@@ -41,7 +67,7 @@ struct HotkeyPicker: View {
             if event.keyCode == 53 {
                 stop()
             } else if let hotkey = Shortcut.hotkey(keyCode: event.keyCode, modifiers: event.modifierFlags) {
-                choose(hotkey)
+                pick(hotkey)
             }
             return nil
         }

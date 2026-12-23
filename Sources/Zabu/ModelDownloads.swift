@@ -1,0 +1,83 @@
+import Foundation
+import Observation
+import ZabuSpeech
+
+/// One model's files: getting them, removing them and how much room they take.
+@MainActor @Observable final class ModelDownloads {
+    enum State: Equatable {
+        case idle
+        case running(Double)
+        case failed(String)
+    }
+
+    private(set) var state = State.idle
+    private(set) var status = ModelStore.Status.missing
+    private(set) var sizeOnDisk: Int64 = 0
+    var size: Int64 { store.manifest.totalSize }
+
+    /// Called when a download has finished.
+    @ObservationIgnored var onReady: (() async -> Void)?
+    /// Has to let go of the files.
+    @ObservationIgnored var willDelete: (() async -> Void)?
+
+    @ObservationIgnored private let store: ModelStore
+    @ObservationIgnored private var task: Task<Void, Never>?
+
+    init(store: ModelStore) {
+        self.store = store
+    }
+
+    func refresh() async {
+        status = await store.status()
+        sizeOnDisk = await store.sizeOnDisk()
+    }
+
+    func start() {
+        guard task == nil else { return }
+        state = .running(0)
+        let total = Double(size)
+        let (progress, continuation) = AsyncStream.makeStream(of: Int64.self, bufferingPolicy: .bufferingNewest(1))
+        task = Task {
+            let display = Task {
+                for await bytes in progress { state = .running(Double(bytes) / total) }
+            }
+            var result = State.idle
+            do {
+                try await store.download { continuation.yield($0) }
+            } catch {
+                if !Task.isCancelled { result = .failed(Self.describe(error)) }
+            }
+            continuation.finish()
+            await display.value
+            task = nil
+            await refresh()
+            state = result
+            if status == .ready { await onReady?() }
+        }
+    }
+
+    func cancel() {
+        task?.cancel()
+    }
+
+    func delete() async {
+        await willDelete?()
+        do {
+            try await store.delete()
+            state = .idle
+        } catch {
+            state = .failed("ลบโมเดลไม่สำเร็จ")
+        }
+        await refresh()
+    }
+
+    private static func describe(_ error: any Error) -> String {
+        switch error {
+        case ModelStoreError.checksumMismatch: "ไฟล์ที่ดาวน์โหลดเสียหาย กดดาวน์โหลดอีกครั้ง"
+        case ModelStoreError.notEnoughDisk(let needed):
+            "พื้นที่ว่างไม่พอ ต้องมีอย่างน้อย \(needed.formatted(.byteCount(style: .file)))"
+        case ModelStoreError.http(let status): "เซิร์ฟเวอร์ตอบกลับผิดพลาด (\(status)) ลองใหม่ภายหลัง"
+        default: "ดาวน์โหลดไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่ ระบบจะทำต่อจากเดิม"
+        }
+    }
+}
