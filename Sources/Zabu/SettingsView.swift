@@ -195,6 +195,9 @@ struct AboutView: View {
             Link("โมเดลต้นฉบับ", destination: URL(string: "https://huggingface.co/VISAI-AI/visai-openspeech-offline-flash-preview")!)
             Link("ไฟล์ Core ML", destination: URL(string: "https://huggingface.co/tawankri/visai-openspeech-flash-coreml")!)
             Link("CC BY-SA 4.0", destination: URL(string: "https://creativecommons.org/licenses/by-sa/4.0/")!)
+            Text("โมเดลเรียบเรียง").font(.headline)
+            Text("Typhoon 2.5 โดย SCB 10X แปลงเป็น MLX โดย tawankri ใช้สัญญาอนุญาต Apache 2.0 ทำงานด้วย MLX และ mlx-swift-lm (MIT) กับ swift-transformers (Apache 2.0)")
+            Link("ไฟล์ MLX", destination: URL(string: "https://huggingface.co/tawankri/typhoon2.5-qwen3-4b-mlx-4Bit")!)
             Spacer()
         }
         .padding(24)

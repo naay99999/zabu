@@ -4,14 +4,21 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-swift build -c release --arch arm64 --product Zabu
-bin=$(swift build -c release --arch arm64 --product Zabu --show-bin-path)
+# The default build system compiles MLX's shaders, which needs Xcode's Metal Toolchain. The native one skips them, and
+# the app ships the shaders MLX publishes instead.
+build=(swift build --build-system native -c release --arch arm64 --product Zabu)
+"${build[@]}"
+bin=$("${build[@]}" --show-bin-path)
+metallib=$(scripts/fetch-metallib.sh)
 
 app=build/Zabu.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin/Zabu" "$app/Contents/MacOS/"
 cp -R "$bin/Zabu_ZabuCore.bundle" "$app/Contents/Resources/"
+cp -c "$metallib" "$app/Contents/Resources/mlx.metallib"
+# MLX looks next to the binary.
+ln -s ../Resources/mlx.metallib "$app/Contents/MacOS/mlx.metallib"
 cp Support/Info.plist "$app/Contents/"
 cp Support/AppIcon.icns "$app/Contents/Resources/"
 cp LICENSE "$app/Contents/Resources/"

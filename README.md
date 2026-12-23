@@ -51,8 +51,8 @@ open /Applications/Zabu.app
 ## พัฒนา
 
 ```bash
-swift test
-swift run -c release zabu-eval <โฟลเดอร์ wav 16 kHz mono> --model <โฟลเดอร์โมเดล>
+swift test --build-system native
+swift run --build-system native -c release zabu-eval <โฟลเดอร์ wav 16 kHz mono> --model <โฟลเดอร์โมเดล>
 ```
 
 test ที่ใช้โมเดลและเสียงจริงจะข้ามเองถ้าไม่มีโฟลเดอร์ `local/`
@@ -60,3 +60,5 @@ test ที่ใช้โมเดลและเสียงจริงจะ
 ## สัญญาอนุญาต
 
 โค้ดใช้ [MIT](LICENSE) โมเดลที่แอปดาวน์โหลดคือ [VISAI OpenSpeech](https://huggingface.co/VISAI-AI/visai-openspeech-offline-flash-preview) โดย VISAI AI [แปลงเป็น Core ML](https://huggingface.co/tawankri/visai-openspeech-flash-coreml) โดย tawankri ใช้ [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) เช่นเดียวกับไฟล์ `visai-mel-stats.json` ที่ดึงค่าจากโมเดลนั้น
+
+โมเดลเรียบเรียงข้อความคือ [Typhoon 2.5 4B](https://huggingface.co/tawankri/typhoon2.5-qwen3-4b-mlx-4Bit) โดย SCB 10X แปลงเป็น MLX โดย tawankri ใช้ Apache 2.0 รันด้วย [MLX](https://github.com/ml-explore/mlx) และ [mlx-swift-lm](https://github.com/ml-explore/mlx-swift-lm) (MIT) กับ [swift-transformers](https://github.com/huggingface/swift-transformers) (Apache 2.0)
