@@ -201,7 +201,7 @@ public static func defaultAIHotkey(for talk: Hotkey) -> Hotkey                  
 HotkeyCenter: onPress, onRelease: ((Purpose, TimeInterval) -> Void)?; register(_ hotkey: Hotkey?, for: Purpose) throws
 DictationController.init(…, rewriter: any TextRewriter, rewriterStatus: @escaping () -> RewriterStatus)
               press(_ purpose: Purpose = .dictate, at:), release(_ purpose: Purpose = .dictate, at:)
-              onRewriterMissing: (() -> Void)?; onEntry: ((HistoryEntry) -> Void)?      // HistoryEntry: Task 6
+              onRewriterMissing: (() -> Void)?
 Activity.rewriting(RewriteMode); Status.rewriting; Presentation.badge: String?          // mode name while an AI run is active
 ```
 
@@ -242,6 +242,7 @@ public final class HistoryStore: Sendable {                        // folder/his
 }
 extension [HistoryEntry] { public func matching(_ query: String) -> [HistoryEntry] }
 TextInserting: func focusIsSecure() -> Bool
+DictationController.onEntry: ((HistoryEntry) -> Void)?
 ```
 
 - [ ] **Step 1: Failing tests:** `savesNewestFirst`; `dropsEntriesOlderThanTheLimit` (31 days out, 29 days stays, and the file on disk no longer holds the old text); `fileIsPrivateAndNotBackedUp` (mode 0600, `isExcludedFromBackup`); `aDamagedFileIsSetAsideAndTheAppStarts` (moved to `history.corrupt.json`, also 0600, and removed by `deleteAll`); `savingInAReadOnlyFolderThrows`; `searchIgnoresCaseAndLooksInBothTexts`.
