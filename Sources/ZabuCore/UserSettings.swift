@@ -1,0 +1,73 @@
+import Foundation
+
+public enum EngineMode: String, Codable, Sendable, CaseIterable {
+    case accurate
+    case fast
+}
+
+public struct UserSettings: Codable, Sendable, Equatable {
+    public var hotkey: Hotkey = .micKey
+    /// The user agreed that the mic key stops opening Dictation and Siri while Zabu runs.
+    public var micKeyConsent = false
+    public var mode: EngineMode = .accurate
+    public var removeFillers = true
+    public var useDevVocabulary = true
+    public var disabledBuiltIn: Set<String> = []
+    public var vocabulary: [VocabularyEntry] = []
+
+    public init() {}
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        hotkey = try c.decodeIfPresent(Hotkey.self, forKey: .hotkey) ?? hotkey
+        micKeyConsent = try c.decodeIfPresent(Bool.self, forKey: .micKeyConsent) ?? micKeyConsent
+        mode = try c.decodeIfPresent(EngineMode.self, forKey: .mode) ?? mode
+        removeFillers = try c.decodeIfPresent(Bool.self, forKey: .removeFillers) ?? removeFillers
+        useDevVocabulary = try c.decodeIfPresent(Bool.self, forKey: .useDevVocabulary) ?? useDevVocabulary
+        disabledBuiltIn = try c.decodeIfPresent(Set<String>.self, forKey: .disabledBuiltIn) ?? disabledBuiltIn
+        vocabulary = try c.decodeIfPresent([VocabularyEntry].self, forKey: .vocabulary) ?? vocabulary
+    }
+
+    /// Remembers a correction. A heard form belongs to one term only, so the newest correction wins.
+    public mutating func learn(_ correction: Correction) {
+        let heard = correction.heard.lowercased()
+        let wanted = correction.wanted.lowercased()
+        if let owner = vocabulary.first(where: { $0.aliases.contains { $0.lowercased() == heard } }) {
+            if owner.term.lowercased() == wanted { return }
+            for i in vocabulary.indices {
+                vocabulary[i].aliases.removeAll { $0.lowercased() == heard }
+            }
+            vocabulary.removeAll { $0.aliases.isEmpty }
+        }
+        if let i = vocabulary.firstIndex(where: { $0.term.lowercased() == wanted }) {
+            vocabulary[i].aliases.append(correction.heard)
+        } else {
+            vocabulary.append(VocabularyEntry(term: correction.wanted, aliases: [correction.heard]))
+        }
+    }
+}
+
+public final class SettingsStore: Sendable {
+    private let url: URL
+
+    public init(url: URL) {
+        self.url = url
+    }
+
+    /// Never fails: an unreadable file is set aside as `settings.corrupt.json` and defaults are used.
+    public func load() -> UserSettings {
+        guard let data = try? Data(contentsOf: url) else { return UserSettings() }
+        if let settings = try? JSONDecoder().decode(UserSettings.self, from: data) { return settings }
+        let backup = url.deletingLastPathComponent().appending(path: "settings.corrupt.json")
+        try? FileManager.default.removeItem(at: backup)
+        try? FileManager.default.moveItem(at: url, to: backup)
+        return UserSettings()
+    }
+
+    public func save(_ settings: UserSettings) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        try encoder.encode(settings).write(to: url, options: .atomic)
+    }
+}

@@ -1,0 +1,64 @@
+import Foundation
+import Testing
+@testable import ZabuCore
+
+@Suite struct UserSettingsTests {
+    private let folder = FileManager.default.temporaryDirectory.appending(path: "zabu-\(UUID().uuidString)")
+    private var url: URL { folder.appending(path: "settings.json") }
+
+    @Test func learnAddsAliasToExistingTerm() {
+        var s = UserSettings()
+        s.vocabulary = [.init(term: "Stripe", aliases: ["skype"])]
+        s.learn(.init(heard: "สไตร", wanted: "stripe"))
+        #expect(s.vocabulary == [.init(term: "Stripe", aliases: ["skype", "สไตร"])])
+    }
+    @Test func learnCreatesTerm() {
+        var s = UserSettings()
+        s.learn(.init(heard: "versatile", wanted: "Vercel"))
+        #expect(s.vocabulary == [.init(term: "Vercel", aliases: ["versatile"])])
+    }
+    @Test func learnTwiceDoesNotDuplicate() {
+        var s = UserSettings()
+        s.learn(.init(heard: "skype", wanted: "Stripe"))
+        s.learn(.init(heard: "Skype", wanted: "Stripe"))
+        #expect(s.vocabulary == [.init(term: "Stripe", aliases: ["skype"])])
+    }
+    @Test func newestCorrectionWins() {
+        var s = UserSettings()
+        s.learn(.init(heard: "skype", wanted: "Stripe"))
+        s.learn(.init(heard: "skype", wanted: "Slack"))
+        #expect(s.vocabulary == [.init(term: "Slack", aliases: ["skype"])])
+    }
+    @Test func settingsRoundTrip() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var s = UserSettings()
+        s.hotkey = .combo(keyCode: 49, carbonModifiers: 2048)
+        s.mode = .fast
+        s.disabledBuiltIn = ["cache"]
+        s.learn(.init(heard: "skype", wanted: "Stripe"))
+        let store = SettingsStore(url: url)
+        try store.save(s)
+        #expect(store.load() == s)
+    }
+    @Test func missingFileGivesDefaults() {
+        let s = SettingsStore(url: url).load()
+        #expect(s == UserSettings())
+        #expect(s.hotkey == .micKey && s.mode == .accurate && !s.micKeyConsent && s.removeFillers && s.useDevVocabulary)
+    }
+    @Test func corruptFileGivesDefaultsAndKeepsBackup() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("not json".utf8).write(to: url)
+        #expect(SettingsStore(url: url).load() == UserSettings())
+        let backup = try Data(contentsOf: folder.appending(path: "settings.corrupt.json"))
+        #expect(backup == Data("not json".utf8))
+    }
+    @Test func missingKeysKeepOtherValues() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(#"{"mode":"fast","futureKey":1}"#.utf8).write(to: url)
+        var expected = UserSettings()
+        expected.mode = .fast
+        #expect(SettingsStore(url: url).load() == expected)
+    }
+}
