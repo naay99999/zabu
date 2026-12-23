@@ -18,23 +18,39 @@ public actor ModelStore {
     public nonisolated let modelDirectory: URL
     public nonisolated let compiledCache: URL
     public nonisolated let manifest: ModelManifest
+    private let keepsCompiledCopy: Bool
     private let session: URLSession
     private let availableBytes: @Sendable () -> Int64?
 
-    public init(root: URL, manifest: ModelManifest, session: URLSession = .shared) {
-        self.init(root: root, manifest: manifest, session: session, availableBytes: {
-            // The folder may not exist yet, so ask about the home volume.
-            try? URL.homeDirectory.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-                .volumeAvailableCapacityForImportantUsage
-        })
+    /// Left free after every download, for the system and the user's own work.
+    public static let reserve: Int64 = 2_000_000_000
+
+    /// Core ML models keep a compiled copy next to the downloaded files.
+    public init(
+        root: URL, folder: String = "visai-offline", keepsCompiledCopy: Bool = true, manifest: ModelManifest,
+        session: URLSession = .shared
+    ) {
+        self.init(
+            root: root, folder: folder, keepsCompiledCopy: keepsCompiledCopy, manifest: manifest, session: session,
+            availableBytes: Self.freeSpace)
     }
 
-    init(root: URL, manifest: ModelManifest, session: URLSession, availableBytes: @escaping @Sendable () -> Int64?) {
-        modelDirectory = root.appending(path: "visai-offline")
-        compiledCache = root.appending(path: "visai-offline-compiled")
+    init(
+        root: URL, folder: String, keepsCompiledCopy: Bool, manifest: ModelManifest, session: URLSession,
+        availableBytes: @escaping @Sendable () -> Int64?
+    ) {
+        modelDirectory = root.appending(path: folder)
+        compiledCache = root.appending(path: folder + "-compiled")
+        self.keepsCompiledCopy = keepsCompiledCopy
         self.manifest = manifest
         self.session = session
         self.availableBytes = availableBytes
+    }
+
+    /// Free space on the home volume. The model folder may not exist yet.
+    public static func freeSpace() -> Int64? {
+        try? URL.homeDirectory.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+            .volumeAvailableCapacityForImportantUsage
     }
 
     public func status() -> Status {
@@ -43,10 +59,25 @@ public actor ModelStore {
         return bytes == 0 ? .missing : .partial(bytes)
     }
 
+    /// Free space a download has to find, for what is still missing.
+    public func spaceNeeded() -> Int64 {
+        (manifest.totalSize - downloadedBytes()) * (keepsCompiledCopy ? 2 : 1) + Self.reserve
+    }
+
+    /// Everything this model takes up, unfinished downloads and the compiled copy included.
+    public func sizeOnDisk() -> Int64 {
+        let keys: Set<URLResourceKey> = [.totalFileAllocatedSizeKey]
+        return [modelDirectory, compiledCache].reduce(0) { total, folder in
+            let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: Array(keys))
+            return (files?.allObjects as? [URL] ?? []).reduce(total) {
+                $0 + Int64((try? $1.resourceValues(forKeys: keys).totalFileAllocatedSize) ?? 0)
+            }
+        }
+    }
+
     /// Continues where an earlier download stopped. `progress` receives the total bytes on disk.
     public func download(progress: @escaping @Sendable (Int64) -> Void) async throws {
-        // Compiling keeps a second copy of the weights.
-        let needed = (manifest.totalSize - downloadedBytes()) * 2
+        let needed = spaceNeeded()
         if let available = availableBytes(), available < needed { throw ModelStoreError.notEnoughDisk(needed: needed) }
 
         var finished: Int64 = 0

@@ -49,7 +49,8 @@ final class FakeServer: URLProtocol, @unchecked Sendable {
     private let root = FileManager.default.temporaryDirectory.appending(path: "zabu-\(UUID().uuidString)")
     private let files = ["a/weights.bin": Data("0123456789".utf8), "tokenizer.model": Data("hello".utf8)]
 
-    private func makeStore(expecting: [String: Data]? = nil, available: Int64 = .max) -> ModelStore {
+    private func makeStore(expecting: [String: Data]? = nil, available: Int64 = .max, folder: String = "visai-offline",
+                           keepsCompiledCopy: Bool = true) -> ModelStore {
         FakeServer.hosts.withLock { $0[host] = .init(files: files) }
         let manifest = ModelManifest(
             baseURL: URL(string: "https://\(host)/")!,
@@ -57,7 +58,8 @@ final class FakeServer: URLProtocol, @unchecked Sendable {
                 let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
                 return ModelFile(path: path, size: Int64(data.count), sha256: hash)
             })
-        return ModelStore(root: root, manifest: manifest, session: FakeServer.session(), availableBytes: { available })
+        return ModelStore(root: root, folder: folder, keepsCompiledCopy: keepsCompiledCopy, manifest: manifest,
+                          session: FakeServer.session(), availableBytes: { available })
     }
 
     private func server(_ change: (inout FakeServer.State) -> Void) {
@@ -142,8 +144,45 @@ final class FakeServer: URLProtocol, @unchecked Sendable {
 
     @Test func refusesWhenDiskIsNearlyFull() async throws {
         defer { cleanUp() }
-        let store = makeStore(available: 29)
-        await #expect(throws: ModelStoreError.notEnoughDisk(needed: 30)) { try await store.download { _ in } }
+        let store = makeStore(available: 2_000_000_029)
+        await #expect(throws: ModelStoreError.notEnoughDisk(needed: 2_000_000_030)) { try await store.download { _ in } }
+    }
+
+    @Test func plainModelNeedsItsSizePlusTwoGigabytes() async throws {
+        defer { cleanUp() }
+        let store = makeStore(available: 2_000_000_009, folder: "plain", keepsCompiledCopy: false)
+        try writePart(store, "a/weights.bin", "01234")
+        #expect(await store.spaceNeeded() == 2_000_000_010)
+        await #expect(throws: ModelStoreError.notEnoughDisk(needed: 2_000_000_010)) { try await store.download { _ in } }
+    }
+
+    @Test func twoModelsShareARootWithoutTouchingEachOther() async throws {
+        defer { cleanUp() }
+        let speech = makeStore(), language = makeStore(folder: "plain", keepsCompiledCopy: false)
+        try await speech.download { _ in }
+        #expect(await language.status() == .missing)
+        try await language.download { _ in }
+        try await speech.delete()
+        #expect(await speech.status() == .missing)
+        #expect(await language.status() == .ready)
+    }
+
+    @Test func reportsSizeOnDisk() async throws {
+        defer { cleanUp() }
+        let store = makeStore()
+        #expect(await store.sizeOnDisk() == 0)
+        try await store.download { _ in }
+        try FileManager.default.createDirectory(at: store.compiledCache, withIntermediateDirectories: true)
+        try Data(count: 1_000_000).write(to: store.compiledCache.appending(path: "weights"))
+        // Files take whole blocks on disk.
+        #expect((1_000_000...1_050_000).contains(await store.sizeOnDisk()))
+    }
+
+    @Test func typhoonIsPinned() {
+        let manifest = ModelManifest.typhoon
+        #expect(manifest.files.count == 6 && manifest.totalSize == 2_274_514_139)
+        #expect(manifest.files.allSatisfy { $0.sha256.count == 64 })
+        #expect(manifest.baseURL.path().contains("f8188b241af94eee41a9657e570e477b88e3f475"))
     }
 
     @Test func deleteReturnsToMissing() async throws {

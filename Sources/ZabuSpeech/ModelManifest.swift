@@ -41,4 +41,22 @@ public struct ModelManifest: Sendable {
             ModelFile(path: "tokenizer.model", size: 437_113,
                       sha256: "09932f3fff6cd869cc91de5bfb4f76599bff373e22bc1d26fe334a21dba3775f"),
         ])
+
+    /// Typhoon 2.5 4B by SCB 10X, converted to 4-bit MLX by tawankri. Apache 2.0.
+    public static let typhoon = ModelManifest(
+        baseURL: URL(string: "https://huggingface.co/tawankri/typhoon2.5-qwen3-4b-mlx-4Bit/resolve/f8188b241af94eee41a9657e570e477b88e3f475/")!,
+        files: [
+            ModelFile(path: "chat_template.jinja", size: 2_630,
+                      sha256: "64f85b198065d0fba2a81f37e10ed68161ce2c19a754c7100e67e0ca2ee9c326"),
+            ModelFile(path: "config.json", size: 1_981,
+                      sha256: "e7b808eea0acead5f94ad244914928fb11353558ff2b882e092bf19b1020c44e"),
+            ModelFile(path: "model.safetensors", size: 2_263_022_529,
+                      sha256: "7fccda62538ef978a7c9bbd6c4372f3706854b9b27adba28614c32c51318718d"),
+            ModelFile(path: "model.safetensors.index.json", size: 63_964,
+                      sha256: "388d811b8b7c2608dd04cce1bcb04a8bf715d19b42790894e6d3427ff429a777"),
+            ModelFile(path: "tokenizer.json", size: 11_422_650,
+                      sha256: "be75606093db2094d7cd20f3c2f385c212750648bd6ea4fb2bf507a6a4c55506"),
+            ModelFile(path: "tokenizer_config.json", size: 385,
+                      sha256: "718cfc83625f552d9af7c9379ffc16163fb5f6fc968acbdcc9ba45f2c1d50232"),
+        ])
 }
