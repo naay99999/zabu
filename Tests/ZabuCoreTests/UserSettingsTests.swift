@@ -23,6 +23,19 @@ import Testing
         s.learn(.init(heard: "Skype", wanted: "Stripe"))
         #expect(s.vocabulary == [.init(term: "Stripe", aliases: ["skype"])])
     }
+    @Test func undoingABuiltInTermKeepsTheSpokenWord() {
+        var s = UserSettings()
+        s.learn(.init(heard: "class", wanted: "คลาส"), replacements: [.init(heard: "คลาส", wanted: "class")])
+        let vocabulary = Vocabulary(
+            user: s.vocabulary, builtIn: [.init(term: "class", aliases: ["คลาส"])], disabledBuiltIn: [])
+        #expect(vocabulary.apply(to: "เรียนคลาสนี้") == "เรียนคลาสนี้")
+    }
+    @Test func correctingALearnedTermChangesWhatWasHeard() {
+        var s = UserSettings()
+        s.learn(.init(heard: "skype", wanted: "Stripe"))
+        s.learn(.init(heard: "Stripe", wanted: "Skype"), replacements: [.init(heard: "skype", wanted: "Stripe")])
+        #expect(s.vocabulary == [.init(term: "Skype", aliases: ["skype"])])
+    }
     @Test func newestCorrectionWins() {
         var s = UserSettings()
         s.learn(.init(heard: "skype", wanted: "Stripe"))

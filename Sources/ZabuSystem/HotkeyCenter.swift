@@ -9,8 +9,9 @@ public enum HotkeyError: Error {
 
 /// Reports press and release of the dictation key anywhere in the system.
 @MainActor public final class HotkeyCenter {
-    public var onPress: (() -> Void)?
-    public var onRelease: (() -> Void)?
+    /// Both pass when the key moved, on the clock of `ProcessInfo.systemUptime`.
+    public var onPress: ((TimeInterval) -> Void)?
+    public var onRelease: ((TimeInterval) -> Void)?
     public var onEscape: (() -> Void)?
     /// Fn was held but used for a shortcut such as fn+arrow.
     public var onFnChord: (() -> Void)?
@@ -35,8 +36,9 @@ public enum HotkeyError: Error {
             GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
                               MemoryLayout<EventHotKeyID>.size, nil, &id)
             let number = id.id, pressed = GetEventKind(event) == UInt32(kEventHotKeyPressed)
+            let time = GetEventTime(event)
             let center = Unmanaged<HotkeyCenter>.fromOpaque(context).takeUnretainedValue()
-            MainActor.assumeIsolated { center.handle(number, pressed: pressed) }
+            MainActor.assumeIsolated { center.handle(number, pressed: pressed, at: time) }
             return noErr
         }, events.count, &events, Unmanaged.passUnretained(self).toOpaque(), &handler)
     }
@@ -75,9 +77,9 @@ public enum HotkeyError: Error {
         return ref
     }
 
-    private func handle(_ id: UInt32, pressed: Bool) {
+    private func handle(_ id: UInt32, pressed: Bool, at time: TimeInterval) {
         switch ID(rawValue: id) {
-        case .dictation: pressed ? onPress?() : onRelease?()
+        case .dictation: pressed ? onPress?(time) : onRelease?(time)
         case .escape: if pressed { onEscape?() }
         case nil: break
         }
@@ -112,7 +114,7 @@ public enum HotkeyError: Error {
         let isDown = event.modifierFlags.contains(.function)
         guard isDown != fnIsDown else { return }
         fnIsDown = isDown
-        isDown ? onPress?() : onRelease?()
+        isDown ? onPress?(event.timestamp) : onRelease?(event.timestamp)
     }
 
     isolated deinit {

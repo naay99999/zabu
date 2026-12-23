@@ -67,6 +67,24 @@ import Testing
         #expect(vocabulary.apply(to: "alpha beta") == "beta gamma")
     }
 
+    @Test(arguments: [
+        "สเตตเมนต์", "สเตทเมนต์", "แพ็กเกจจิ้ง", "คอมมิตตี", "คอมมิตตี้", "คอมมิตเมนต์", "พรอมต์เพย์", "แคชแบ็ก", "แคชเชียร์",
+        "คลาสสิก", "เทสลา", "เฟิร์สคลาส", "ดีบักเกอร์",
+    ]) func bundledListLeavesLongerWordsAlone(word: String) throws {
+        let vocabulary = Vocabulary(user: [], builtIn: try DevVocabulary.load(), disabledBuiltIn: [])
+        let result = vocabulary.apply(to: "ใช้\(word)นะ")
+        #expect(result == "ใช้\(word)นะ")
+    }
+    @Test func reportsWhatItReplaced() {
+        #expect(v.replacing(in: "คอมมิท แล้ว Type Script").replacements
+            == [Correction(heard: "คอมมิท", wanted: "commit"), Correction(heard: "Type Script", wanted: "TypeScript")])
+    }
+    @Test func rejectsWhenSilencedConsonantFollows() {
+        let vocabulary = single("Stripe", "สไตร")
+        #expect(vocabulary.apply(to: "คนงานสไตรค์วันนี้") == "คนงานสไตรค์วันนี้")
+        #expect(vocabulary.apply(to: "จ่ายผ่านสไตรนะ") == "จ่ายผ่าน Stripe นะ")
+    }
+
     @Test func bundledListIsValid() throws {
         let entries = try DevVocabulary.load()
         #expect((60...100).contains(entries.count))

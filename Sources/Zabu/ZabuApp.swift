@@ -92,7 +92,7 @@ import ZabuSystem
 extension DictationController.Status {
     var symbol: String {
         switch self {
-        case .needsSetup, .notice: "exclamationmark.triangle"
+        case .needsSetup, .loadFailed, .notice: "exclamationmark.triangle"
         case .loadingModel: "hourglass"
         case .ready: "mic"
         case .listening: "mic.fill"
@@ -104,6 +104,7 @@ extension DictationController.Status {
         switch self {
         case .needsSetup: "ยังตั้งค่าไม่เสร็จ"
         case .loadingModel: "กำลังโหลดโมเดล ครั้งแรกอาจใช้ราว 15 วินาที"
+        case .loadFailed: "โหลดโมเดลไม่สำเร็จ"
         case .ready: "พร้อม"
         case .listening: "กำลังฟัง"
         case .transcribing: "กำลังถอดเสียง"

@@ -10,6 +10,10 @@ struct MenuContent: View {
         if model.controller.status == .ready, model.hotkeyIsActive {
             Text("กด \(Shortcut.name(of: model.settings.hotkey)) ค้างแล้วพูด หรือแตะเพื่อพูดยาว")
         }
+        if model.controller.loadFailed {
+            Button("ลองโหลดโมเดลอีกครั้ง") { Task { await model.controller.load() } }
+            Text("ถ้ายังไม่ได้ ให้ลบแล้วดาวน์โหลดใหม่ในหน้าตั้งค่า")
+        }
         if !model.isSetUp {
             Button("ตั้งค่าให้เสร็จ…") { windows.show(.onboarding) }
         }

@@ -7,9 +7,11 @@ struct SampleBuffer {
 
     private(set) var samples: [Float] = []
     private var converter: AVAudioConverter?
+    private var energy: [Float] = []
 
-    mutating func append(_ buffer: AVAudioPCMBuffer) throws {
-        guard buffer.frameLength > 0 else { return }
+    mutating func append(_ original: AVAudioPCMBuffer) throws {
+        guard original.frameLength > 0 else { return }
+        let buffer = try loudestChannel(of: original)
         if converter?.inputFormat != buffer.format {
             converter = AVAudioConverter(from: buffer.format, to: Self.format)
             converter?.primeMethod = .none
@@ -29,20 +31,46 @@ struct SampleBuffer {
         if let failure { throw failure }
         samples.append(contentsOf: UnsafeBufferPointer(start: output.floatChannelData![0], count: Int(output.frameLength)))
     }
+
+    /// Audio interfaces often carry the voice on one input and silence on the rest, where mixing would only weaken it.
+    private mutating func loudestChannel(of buffer: AVAudioPCMBuffer) throws -> AVAudioPCMBuffer {
+        let channels = Int(buffer.format.channelCount), frames = Int(buffer.frameLength), stride = buffer.stride
+        guard let source = buffer.floatChannelData,
+              let format = AVAudioFormat(standardFormatWithSampleRate: buffer.format.sampleRate, channels: 1),
+              let mono = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: buffer.frameLength),
+              let target = mono.floatChannelData?[0]
+        else { throw CocoaError(.featureUnsupported) }
+        if energy.count != channels { energy = [Float](repeating: 0, count: channels) }
+        for channel in 0..<channels {
+            for i in 0..<frames { energy[channel] += source[channel][i * stride] * source[channel][i * stride] }
+        }
+        let loudest = energy.indices.max { energy[$0] < energy[$1] } ?? 0
+        for i in 0..<frames { target[i] = source[loudest][i * stride] }
+        mono.frameLength = buffer.frameLength
+        return mono
+    }
 }
 
 /// Receives buffers on the audio thread and hands them over to the main actor.
 final class SampleSink: @unchecked Sendable {
     private let lock = NSLock()
     private var buffer = SampleBuffer()
+    private var failure: (any Error)?
 
     func append(_ chunk: AVAudioPCMBuffer) {
-        lock.withLock { try? buffer.append(chunk) }
+        lock.withLock {
+            do { try buffer.append(chunk) } catch { failure = error }
+        }
     }
 
-    func take() -> [Float] {
-        lock.withLock {
-            defer { buffer = SampleBuffer() }
+    /// Fails only when nothing at all could be read from the microphone.
+    func take() throws -> [Float] {
+        try lock.withLock {
+            defer {
+                buffer = SampleBuffer()
+                failure = nil
+            }
+            if buffer.samples.isEmpty, let failure { throw failure }
             return buffer.samples
         }
     }
@@ -79,13 +107,13 @@ final class SampleSink: @unchecked Sendable {
         }
     }
 
-    public func stop() -> [Float] {
+    public func stop() throws -> [Float] {
         tearDown()
-        return sink.take()
+        return try sink.take()
     }
 
     public func discard() {
-        _ = stop()
+        _ = try? stop()
     }
 
     private func startEngine() throws {

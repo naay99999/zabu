@@ -17,12 +17,23 @@ public struct VocabularyEntry: Codable, Sendable, Equatable, Identifiable {
 public struct Vocabulary: Sendable {
     private struct Rule: Sendable {
         let alias: [Unicode.Scalar]
-        let term: String
+        /// Nil protects the word: it stays as it is, and shorter aliases inside it do not match.
+        let term: String?
         let needsWordBoundary: Bool
     }
 
     /// Thai aliases shorter than this easily occur inside unrelated words.
     private static let shortAliasLength = 5
+
+    /// Ordinary words that start or end like a bundled alias.
+    private static let protectedWords = [
+        "สเตตเมนต์", "สเตตเมนท์", "สเตทเมนต์", "สเตทเมนท์", "แพ็กเกจจิ้ง", "แพ็กเกจจิง", "แพ็คเกจจิ้ง", "แพ็คเกจจิง",
+        "คอมมิตตี", "คอมมิตตี้", "คอมมิทตี", "คอมมิทตี้", "คอมมิตเมนต์", "คอมมิตเมนท์", "คอมมิทเมนต์", "คอมมิทเมนท์",
+        "พรอมต์เพย์", "พรอมท์เพย์", "แคชแบ็ก", "แคชแบ็ค", "แคชเชียร์", "แคชเมียร์", "คลาสสิก", "คลาสสิค", "คลาสเมต",
+        "เฟิร์สคลาส", "เฟิร์สต์คลาส", "บิสซิเนสคลาส", "บิซิเนสคลาส", "มาสเตอร์คลาส", "เวิลด์คลาส", "ไฮคลาส",
+        "เทสลา", "เทสโก้", "เทเบิลเทนนิส", "ดีบักเกอร์", "ดีบั๊กเกอร์", "สคริปต์เตอร์", "โทเคนไนซ์", "โทเค็นไนซ์",
+        "เซิร์ฟเวอร์เลส", "คอนฟิกูเรชัน", "คอนฟิกูเรชั่น", "คอมโพเนนต์ไลซ์",
+    ]
 
     /// Longest alias first; user entries come before built-in ones of the same length.
     private let rules: [Rule]
@@ -40,13 +51,22 @@ public struct Vocabulary: Sendable {
                     needsWordBoundary: scalars.count < Self.shortAliasLength && scalars.contains(where: ThaiText.isThai)))
             }
         }
+        for word in Self.protectedWords where seen.insert(word).inserted {
+            rules.append(Rule(alias: Self.folded(word), term: nil, needsWordBoundary: false))
+        }
         self.rules = rules.enumerated()
             .sorted { ($1.element.alias.count, $0.offset) < ($0.element.alias.count, $1.offset) }
             .map(\.element)
     }
 
     public func apply(to text: String) -> String {
-        guard !rules.isEmpty, !text.isEmpty else { return text }
+        replacing(in: text).text
+    }
+
+    /// Also reports what was heard for every term it wrote, so a correction can be traced back to the model's words.
+    public func replacing(in text: String) -> (text: String, replacements: [Correction]) {
+        guard !text.isEmpty else { return (text, []) }
+        var replacements: [Correction] = []
         let source = Array(text.unicodeScalars)
         let folded = Self.folded(text)
         let boundaries = Set(ThaiText.wordBoundaries(in: text).map {
@@ -61,8 +81,15 @@ public struct Vocabulary: Sendable {
                 position += 1
                 continue
             }
-            let term = Array(rule.term.unicodeScalars)
             let end = position + rule.alias.count
+            guard let wanted = rule.term else {
+                output.append(contentsOf: source[position..<end])
+                position = end
+                continue
+            }
+            let term = Array(wanted.unicodeScalars)
+            replacements.append(Correction(
+                heard: String(String.UnicodeScalarView(source[position..<end])), wanted: wanted))
             if let previous = output.last, let first = term.first, Self.needsSpace(previous, first) {
                 output.append(" ")
             }
@@ -72,7 +99,7 @@ public struct Vocabulary: Sendable {
             }
             position = end
         }
-        return String(output)
+        return (String(output), replacements)
     }
 
     private func matches(_ rule: Rule, in text: [Unicode.Scalar], at start: Int, boundaries: Set<Int>) -> Bool {
@@ -87,7 +114,7 @@ public struct Vocabulary: Sendable {
         if end < text.count {
             let last = rule.alias[rule.alias.count - 1]
             if ThaiText.isLatinWord(last), ThaiText.isLatinWord(text[end]) { return false }
-            if ThaiText.isThai(last), ThaiText.continuesSyllable(text[end]) { return false }
+            if ThaiText.isThai(last), ThaiText.continuesWord(text[end...]) { return false }
         }
         return !rule.needsWordBoundary || (boundaries.contains(start) && boundaries.contains(end))
     }

@@ -32,6 +32,23 @@ public enum ThaiText {
         (0x0E40...0x0E44).contains(scalar.value)
     }
 
+    /// Whether the text goes on with the same word: a dependent sign, or consonants silenced by ◌์ as in สไตรค์.
+    static func continuesWord(_ rest: ArraySlice<Unicode.Scalar>) -> Bool {
+        guard let first = rest.first else { return false }
+        if continuesSyllable(first) { return true }
+        // Up to two consonants, the last of which may carry a silent ◌ิ or ◌ุ.
+        var consonants = 0
+        for scalar in rest.prefix(4) {
+            switch scalar.value {
+            case 0x0E4C: return consonants > 0
+            case 0x0E01...0x0E2E where consonants < 2: consonants += 1
+            case 0x0E34, 0x0E38: continue
+            default: return false
+            }
+        }
+        return false
+    }
+
     /// Vowels, tone marks and signs that attach to the consonant before them.
     static func continuesSyllable(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.value {

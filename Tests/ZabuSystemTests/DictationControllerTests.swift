@@ -9,9 +9,10 @@ private actor FakeEngine: TranscriptionEngine {
     struct Failure: Error {}
     private(set) var calls = 0
     private var waiting: [CheckedContinuation<String, any Error>] = []
-    private let prepareFails: Bool
+    private var prepareFails: Bool
 
     init(prepareFails: Bool = false) { self.prepareFails = prepareFails }
+    func repair() { prepareFails = false }
 
     func prepare() async throws { if prepareFails { throw Failure() } }
     func transcribe(_ samples: [Float]) async throws -> String {
@@ -29,7 +30,8 @@ private actor FakeEngine: TranscriptionEngine {
     var startError: (any Error)?
     var starts = 0, discards = 0
     func start() throws { starts += 1; if let startError { throw startError } }
-    func stop() -> [Float] { samples }
+    var stopError: (any Error)?
+    func stop() throws -> [Float] { if let stopError { throw stopError }; return samples }
     func discard() { discards += 1 }
 }
 
@@ -205,8 +207,56 @@ private actor FakeEngine: TranscriptionEngine {
         #expect(c.status == .notice("ยังตั้งค่าไม่เสร็จ เปิด Zabu จาก menu bar"))
     }
 
-    @Test func failedLoadNeedsSetup() async {
-        let c = await makeController(engine: FakeEngine(prepareFails: true))
-        #expect(c.status == .needsSetup)
+    @Test func failedLoadIsReportedAndCanBeRetried() async {
+        let broken = FakeEngine(prepareFails: true)
+        let c = await makeController(engine: broken)
+        #expect(c.status == .loadFailed)
+        c.press()
+        #expect(c.status == .notice("โหลดโมเดลไม่สำเร็จ เปิดเมนู Zabu เพื่อลองใหม่"))
+        await broken.repair()
+        await c.load()
+        c.press()
+        #expect(c.status == .listening)
+    }
+
+    @Test func tapIsJudgedByWhenKeysMovedNotWhenHandled() async {
+        let c = await makeController()
+        c.press(at: 10)
+        world.time = 11
+        c.release(at: 10.1)
+        #expect(c.status == .listening)
+    }
+
+    @Test func fnShortcutCancelsOnlyWhileHeld() async {
+        let c = await makeController()
+        c.press(at: 0)
+        c.usedInShortcut()
+        #expect(recorder.discards == 1 && !c.isActive)
+
+        c.press(at: 1)
+        c.release(at: 1.1)
+        c.press(at: 5)
+        c.usedInShortcut()
+        #expect(c.status == .transcribing)
+        await engine.answer(.success("ยังอยู่"))
+        await c.work?.value
+        #expect(inserter.inserted.map(\.text) == ["ยังอยู่"])
+    }
+
+    @Test func unreadableMicrophoneIsNotCalledSilence() async {
+        recorder.stopError = FakeEngine.Failure()
+        let c = await makeController()
+        hold(c)
+        await c.work?.value
+        #expect(c.status == .notice("เปิดไมโครโฟนไม่ได้ ตรวจสิทธิ์และอุปกรณ์"))
+        #expect(!c.isActive)
+    }
+
+    @Test func remembersReplacementsOfTheLastTranscript() async {
+        let c = await makeController()
+        hold(c)
+        await engine.answer(.success("คอมมิต"))
+        await c.work?.value
+        #expect(c.lastReplacements == [Correction(heard: "คอมมิต", wanted: "commit")])
     }
 }

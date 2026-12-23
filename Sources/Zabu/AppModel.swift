@@ -27,6 +27,7 @@ import ZabuSystem
     @ObservationIgnored private let store: ModelStore
     @ObservationIgnored private let engine: VisaiEngine
     @ObservationIgnored private let recorder = AudioRecorder()
+    @ObservationIgnored private let noticePanel = NoticePanel()
     @ObservationIgnored private let hotkeys = HotkeyCenter()
     @ObservationIgnored private let remapper = KeyRemapper()
     @ObservationIgnored private var downloadTask: Task<Void, Never>?
@@ -52,12 +53,12 @@ import ZabuSystem
             engine: engine, recorder: recorder, inserter: TextInserter(), settings: { current.value })
 
         recorder.onInterrupted = { [controller] in controller.interrupted() }
-        hotkeys.onPress = { [controller] in controller.press() }
-        hotkeys.onRelease = { [controller] in controller.release() }
+        hotkeys.onPress = { [controller] in controller.press(at: $0) }
+        hotkeys.onRelease = { [controller] in controller.release(at: $0) }
         hotkeys.onEscape = { [controller] in controller.cancel() }
-        hotkeys.onFnChord = { [controller] in controller.cancel() }
+        hotkeys.onFnChord = { [controller] in controller.usedInShortcut() }
         controller.onActivityChange = { [hotkeys] in hotkeys.setEscapeEnabled($0) }
-        controller.onNotice = { NSSound.beep() }
+        controller.onNotice = { [noticePanel] in noticePanel.show($0) }
     }
 
     private final class SettingsBox {

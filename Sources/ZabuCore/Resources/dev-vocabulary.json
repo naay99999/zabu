@@ -38,7 +38,7 @@
   {"term": "endpoint", "aliases": ["เอนด์พอยต์", "เอ็นด์พอยต์", "เอนด์พอยท์", "เอ็นพอยต์", "end point"]},
   {"term": "webhook", "aliases": ["เว็บฮุก", "เว็บฮุค", "เว็บ hook", "web hook"]},
   {"term": "payload", "aliases": ["เพย์โหลด", "เพย์โลด", "pay load"]},
-  {"term": "request", "aliases": ["รีเควส", "รีเควสต์"]},
+  {"term": "request", "aliases": ["รีเควส", "รีเควสต์", "รีเควสท์"]},
   {"term": "response", "aliases": ["เรสปอนส์", "รีสปอนส์"]},
   {"term": "validate", "aliases": ["วาลิเดต", "แวลิเดต"]},
   {"term": "signature", "aliases": ["ซิกเนเจอร์"]},

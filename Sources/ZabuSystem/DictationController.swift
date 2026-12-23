@@ -6,7 +6,7 @@ import ZabuSpeech
 
 @MainActor public protocol Recording: AnyObject {
     func start() throws
-    func stop() -> [Float]
+    func stop() throws -> [Float]
     func discard()
 }
 
@@ -20,11 +20,11 @@ extension TextInserter: TextInserting {}
 /// Runs one dictation at a time: record, transcribe, clean up, insert.
 @MainActor @Observable public final class DictationController {
     public enum Status: Equatable {
-        case needsSetup, loadingModel, ready, listening, transcribing
+        case needsSetup, loadingModel, loadFailed, ready, listening, transcribing
         case notice(String)
     }
 
-    private enum Model { case notLoaded, loading, loaded }
+    private enum Model { case notLoaded, loading, loaded, failed }
 
     /// Never log transcripts, only how long things took.
     @ObservationIgnored private let logger = Logger(subsystem: "dev.zabu.Zabu", category: "dictation")
@@ -42,6 +42,8 @@ extension TextInserter: TextInserting {}
     private var notice: String?
     /// Kept in memory only.
     public private(set) var lastTranscript: String?
+    /// What the vocabulary changed in `lastTranscript`.
+    public private(set) var lastReplacements: [Correction] = []
 
     /// Identifies the current run, so a cancelled run that finishes late is ignored.
     @ObservationIgnored private var run = 0
@@ -50,7 +52,7 @@ extension TextInserter: TextInserting {}
 
     /// Called when there starts or stops being something for Esc to cancel.
     @ObservationIgnored public var onActivityChange: ((Bool) -> Void)?
-    @ObservationIgnored public var onNotice: (() -> Void)?
+    @ObservationIgnored public var onNotice: ((String) -> Void)?
 
     public init(
         engine: any TranscriptionEngine, recorder: any Recording, inserter: any TextInserting,
@@ -77,13 +79,18 @@ extension TextInserter: TextInserting {}
             switch model {
             case .notLoaded: return .needsSetup
             case .loading: return .loadingModel
+            case .failed: return .loadFailed
             case .loaded: return .ready
             }
         }
     }
 
+    /// Stays true while a notice covers the status.
+    public var loadFailed: Bool { model == .failed }
+
+    /// Can be called again after a failure.
     public func load() async {
-        guard model == .notLoaded else { return }
+        guard model == .notLoaded || model == .failed else { return }
         model = .loading
         do {
             try await engine.prepare()
@@ -91,7 +98,7 @@ extension TextInserter: TextInserting {}
             machine.isReady = true
         } catch {
             logger.error("Model failed to load: \(error)")
-            model = .notLoaded
+            model = .failed
         }
     }
 
@@ -102,9 +109,14 @@ extension TextInserter: TextInserting {}
         machine.isReady = false
     }
 
-    public func press() { handle(.press(now())) }
-    public func release() { handle(.release(now())) }
+    /// Pass the time the key moved: starting the microphone can delay the release by longer than a tap lasts.
+    public func press(at time: TimeInterval? = nil) { handle(.press(time ?? now())) }
+    public func release(at time: TimeInterval? = nil) { handle(.release(time ?? now())) }
     public func cancel() { handle(.cancel) }
+    /// The held key turned out to be part of a shortcut. A recording that was already finished is kept.
+    public func usedInShortcut() {
+        if case .held = machine.state { cancel() }
+    }
     /// The microphone went away or the time limit was reached.
     public func interrupted() { handle(.stopRequested) }
 
@@ -113,14 +125,18 @@ extension TextInserter: TextInserting {}
         switch machine.handle(event) {
         case .none: break
         case .startRecording: startRecording()
-        case .stopAndTranscribe: transcribe(recorder.stop(), into: frontmostPID())
+        case .stopAndTranscribe: transcribe(Result { try recorder.stop() }, into: frontmostPID())
         case .discardRecording: recorder.discard()
         case .cancelTranscription:
             run += 1
             work?.cancel()
         case .notifyBusy: show("กำลังถอดเสียงอยู่")
         case .notifyNotReady:
-            show(model == .loading ? "กำลังโหลดโมเดล" : "ยังตั้งค่าไม่เสร็จ เปิด Zabu จาก menu bar")
+            switch model {
+            case .loading: show("กำลังโหลดโมเดล")
+            case .failed: show("โหลดโมเดลไม่สำเร็จ เปิดเมนู Zabu เพื่อลองใหม่")
+            case .notLoaded, .loaded: show("ยังตั้งค่าไม่เสร็จ เปิด Zabu จาก menu bar")
+            }
         }
         if isActive != wasActive { onActivityChange?(isActive) }
     }
@@ -132,15 +148,25 @@ extension TextInserter: TextInserting {}
         } catch {
             logger.error("Recording failed to start: \(error)")
             _ = machine.handle(.cancel)
-            show("เปิดไมโครโฟนไม่ได้ ตรวจสิทธิ์และอุปกรณ์")
+            show(Self.microphoneFailed)
         }
     }
 
-    private func transcribe(_ samples: [Float], into target: pid_t?) {
+    private static let microphoneFailed = "เปิดไมโครโฟนไม่ได้ ตรวจสิทธิ์และอุปกรณ์"
+
+    private func transcribe(_ recording: Result<[Float], any Error>, into target: pid_t?) {
         run += 1
         let run = run
+        // Finishing before returning would confuse `handle`, which is still processing the release.
+        let samples: [Float]
+        do {
+            samples = try recording.get()
+        } catch {
+            logger.error("Recording could not be read: \(error)")
+            work = Task { finish(run, notice: Self.microphoneFailed) }
+            return
+        }
         guard AudioSegmenter.hasSpeech(samples) else {
-            // Finishing here would confuse `handle`, which is still processing the release.
             work = Task { finish(run, notice: "ไม่ได้ยินเสียงพูด") }
             return
         }
@@ -149,9 +175,10 @@ extension TextInserter: TextInserting {}
             do {
                 let raw = try await engine.transcribe(samples)
                 guard run == self.run else { return }
-                let text = cleaned(raw)
+                let (text, replacements) = cleaned(raw)
                 guard !text.isEmpty else { return finish(run, notice: "ไม่ได้ยินเสียงพูด") }
                 lastTranscript = text
+                lastReplacements = replacements
                 // The next dictation may start while the clipboard is being restored.
                 finish(run)
                 logger.info("Transcribed \(Double(samples.count) / 16000, format: .fixed(precision: 1)) s of audio in \(self.now() - started, format: .fixed(precision: 3)) s")
@@ -172,19 +199,20 @@ extension TextInserter: TextInserting {}
         if let notice { show(notice) }
     }
 
-    private func cleaned(_ raw: String) -> String {
+    private func cleaned(_ raw: String) -> (text: String, replacements: [Correction]) {
         let settings = settings()
         let text = settings.removeFillers ? FillerFilter.apply(to: raw) : raw
-        return Vocabulary(
+        let result = Vocabulary(
             user: settings.vocabulary, builtIn: settings.useDevVocabulary ? devVocabulary : [],
             disabledBuiltIn: settings.disabledBuiltIn
-        ).apply(to: text).trimmingCharacters(in: .whitespacesAndNewlines)
+        ).replacing(in: text)
+        return (result.text.trimmingCharacters(in: .whitespacesAndNewlines), result.replacements)
     }
 
     private func show(_ message: String) {
         clearNotice()
         notice = message
-        onNotice?()
+        onNotice?(message)
         noticeTimer = Task { [weak self] in
             try? await Task.sleep(for: .seconds(3))
             if !Task.isCancelled { self?.notice = nil }

@@ -12,6 +12,10 @@ import Testing
         #expect(FillerFilter.apply(to: "เออ ใช่") == "เออ ใช่")
         #expect(FillerFilter.apply(to: "อืมมม ใช่") == "อืมมม ใช่")
     }
+    @Test func keepsTheVerbMeaningOverflow() {
+        #expect(FillerFilter.apply(to: "น้ำเอ่อท่วม") == "น้ำเอ่อท่วม")
+        #expect(FillerFilter.apply(to: "น้ำตาเอ่อ") == "น้ำตาเอ่อ")
+    }
     @Test func onlyFillersBecomesEmpty() {
         #expect(FillerFilter.apply(to: "เอ่อ อืม") == "")
     }

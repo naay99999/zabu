@@ -28,6 +28,18 @@ public struct UserSettings: Codable, Sendable, Equatable {
         vocabulary = try c.decodeIfPresent([VocabularyEntry].self, forKey: .vocabulary) ?? vocabulary
     }
 
+    /// Remembers a correction made to text the vocabulary had already changed. The vocabulary sees the model's own words,
+    /// so those are what must be remembered.
+    public mutating func learn(_ correction: Correction, replacements: [Correction]) {
+        let exact = Set(replacements.filter { $0.wanted == correction.heard }.map(\.heard))
+        if !exact.isEmpty {
+            for heard in exact.sorted() { learn(Correction(heard: heard, wanted: correction.wanted)) }
+            return
+        }
+        let heard = replacements.reduce(correction.heard) { $0.replacingOccurrences(of: $1.wanted, with: $1.heard) }
+        learn(Correction(heard: heard, wanted: correction.wanted))
+    }
+
     /// Remembers a correction. A heard form belongs to one term only, so the newest correction wins.
     public mutating func learn(_ correction: Correction) {
         let heard = correction.heard.lowercased()

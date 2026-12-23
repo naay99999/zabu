@@ -6,7 +6,7 @@ import ZabuCore
 /// Turns the mic key into F18 while Zabu runs. The system forgets mappings on restart, and new keyboards start without
 /// them, so the mapping is applied again after wake and when a keyboard appears.
 @MainActor public final class KeyRemapper {
-    public enum Failure: Error { case systemRefused }
+    public enum Failure: Error { case systemRefused, unreadableTable }
 
     private static let property = "UserKeyMapping" as CFString
     private static let sourceKey = "HIDKeyboardModifierMappingSrc"
@@ -20,7 +20,7 @@ import ZabuCore
     public init() {}
 
     public func apply() throws {
-        let current = readTable()
+        let current = try readTable()
         let updated = try KeyRemap.adding(.micToF18, to: current)
         // Written even when unchanged: a newly attached keyboard may not have the mapping yet.
         try write(updated)
@@ -30,7 +30,7 @@ import ZabuCore
 
     public func restore() {
         isActive = false
-        let current = readTable()
+        guard let current = try? readTable() else { return }
         let updated = KeyRemap.removing(.micToF18, from: current)
         if updated != current { try? write(updated) }
     }
@@ -39,10 +39,16 @@ import ZabuCore
         if isActive { try? apply() }
     }
 
-    private func readTable() -> [KeyMapping] {
-        let value = IOHIDEventSystemClientCopyProperty(client, Self.property) as? [[String: NSNumber]] ?? []
-        return value.compactMap { entry in
-            guard let source = entry[Self.sourceKey], let destination = entry[Self.destinationKey] else { return nil }
+    private func readTable() throws -> [KeyMapping] {
+        try Self.table(from: IOHIDEventSystemClientCopyProperty(client, Self.property))
+    }
+
+    /// Fails on anything unexpected, because writing back a partly read table would erase other apps' entries.
+    static func table(from value: CFTypeRef?) throws -> [KeyMapping] {
+        guard let value else { return [] }
+        guard let entries = value as? [[String: NSNumber]] else { throw Failure.unreadableTable }
+        return try entries.map { entry in
+            guard let source = entry[sourceKey], let destination = entry[destinationKey] else { throw Failure.unreadableTable }
             return KeyMapping(source: source.uint64Value, destination: destination.uint64Value)
         }
     }

@@ -48,7 +48,7 @@ import ZabuCore
             trusted: environment.isTrusted(), secureField: environment.isSecureField(),
             targetPID: targetPID, frontmostPID: environment.frontmostPID())
         guard decision == .paste else {
-            pasteboard.clearContents()
+            clearPasteboard()
             pasteboard.setString(text, forType: .string)
             return decision
         }
@@ -57,7 +57,7 @@ import ZabuCore
         let item = NSPasteboardItem()
         item.setString(text, forType: .string)
         item.setData(Data(), forType: Self.transient)
-        pasteboard.clearContents()
+        clearPasteboard()
         pasteboard.writeObjects([item])
         let ours = pasteboard.changeCount
         sendPaste()
@@ -65,7 +65,7 @@ import ZabuCore
         let restore = Task {
             try? await Task.sleep(for: restoreDelay)
             if pasteboard.changeCount == ours {
-                pasteboard.clearContents()
+                clearPasteboard()
                 pasteboard.writeObjects(saved)
             }
             pendingRestore = nil
@@ -73,6 +73,12 @@ import ZabuCore
         pendingRestore = restore
         await restore.value
         return .paste
+    }
+
+    /// Keeps dictated text off the user's other devices. The restored clipboard stays here too: whether its owner had
+    /// asked for that, as password managers do, cannot be read back.
+    private func clearPasteboard() {
+        pasteboard.prepareForNewContents(with: .currentHostOnly)
     }
 
     /// Pasteboard items die with the next change, so their contents are copied.

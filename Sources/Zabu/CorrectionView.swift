@@ -5,6 +5,7 @@ struct CorrectionView: View {
     let model: AppModel
     let close: () -> Void
     private let original: String
+    private let replacements: [Correction]
     @State private var edited: String
     @State private var rejected: Set<String> = []
 
@@ -12,6 +13,7 @@ struct CorrectionView: View {
         self.model = model
         self.close = close
         original = model.controller.lastTranscript ?? ""
+        replacements = model.controller.lastReplacements
         _edited = State(initialValue: original)
     }
 
@@ -34,7 +36,9 @@ struct CorrectionView: View {
                 Button("ยกเลิก", action: close).keyboardShortcut(.cancelAction)
                 Button("จำคำเหล่านี้") {
                     model.update { settings in
-                        for correction in corrections where !rejected.contains(correction.heard) { settings.learn(correction) }
+                        for correction in corrections where !rejected.contains(correction.heard) {
+                            settings.learn(correction, replacements: replacements)
+                        }
                     }
                     close()
                 }
