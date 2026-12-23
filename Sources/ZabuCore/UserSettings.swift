@@ -14,6 +14,11 @@ public struct UserSettings: Codable, Sendable, Equatable {
     public var useDevVocabulary = true
     public var disabledBuiltIn: Set<String> = []
     public var vocabulary: [VocabularyEntry] = []
+    public var showsCharacter = true
+    public var movesWithVoice = true
+
+    /// How many heard forms the user has taught, not counting the bundled list.
+    public var learnedWordCount: Int { vocabulary.reduce(0) { $0 + $1.aliases.count } }
 
     public init() {}
 
@@ -26,6 +31,8 @@ public struct UserSettings: Codable, Sendable, Equatable {
         useDevVocabulary = try c.decodeIfPresent(Bool.self, forKey: .useDevVocabulary) ?? useDevVocabulary
         disabledBuiltIn = try c.decodeIfPresent(Set<String>.self, forKey: .disabledBuiltIn) ?? disabledBuiltIn
         vocabulary = try c.decodeIfPresent([VocabularyEntry].self, forKey: .vocabulary) ?? vocabulary
+        showsCharacter = try c.decodeIfPresent(Bool.self, forKey: .showsCharacter) ?? showsCharacter
+        movesWithVoice = try c.decodeIfPresent(Bool.self, forKey: .movesWithVoice) ?? movesWithVoice
     }
 
     /// Remembers a correction made to text the vocabulary had already changed. The vocabulary sees the model's own words,

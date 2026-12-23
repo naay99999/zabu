@@ -53,6 +53,28 @@ import Testing
         try store.save(s)
         #expect(store.load() == s)
     }
+    @Test func olderFileKeepsWordsAndTurnsCharacterOn() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(#"{"vocabulary":[{"term":"Stripe","aliases":["skype"]}]}"#.utf8).write(to: url)
+        let s = SettingsStore(url: url).load()
+        #expect(s.showsCharacter && s.movesWithVoice)
+        #expect(s.vocabulary == [.init(term: "Stripe", aliases: ["skype"])])
+    }
+    @Test func characterSwitchesAreSaved() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var s = UserSettings()
+        s.showsCharacter = false
+        s.movesWithVoice = false
+        try SettingsStore(url: url).save(s)
+        #expect(SettingsStore(url: url).load() == s)
+    }
+    @Test func countsOnlyWordsTheUserTaught() {
+        var s = UserSettings()
+        #expect(s.learnedWordCount == 0)
+        s.vocabulary = [.init(term: "branch", aliases: ["บาส", "บรานช์"]), .init(term: "Redux", aliases: ["รีดัก"])]
+        #expect(s.learnedWordCount == 3)
+    }
     @Test func missingFileGivesDefaults() {
         let s = SettingsStore(url: url).load()
         #expect(s == UserSettings())
