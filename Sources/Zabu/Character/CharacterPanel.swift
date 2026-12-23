@@ -9,6 +9,7 @@ import ZabuSystem
 
     init(stage: CharacterStage) {
         self.stage = stage
+        stage.onPlace = { [weak self] in self?.place() }
         stage.onScreenChange = { [weak self] in self?.setVisible($0) }
     }
 
@@ -32,14 +33,15 @@ import ZabuSystem
     }
 
     private func setVisible(_ visible: Bool) {
-        guard visible else { return panel.orderOut(nil) }
-        // The screen is chosen once, so the character does not jump during a dictation.
-        if let screen = NSScreen.main {
-            panel.setFrame(
-                PanelPlacement.frame(size: CharacterView.size, screen: screen.frame, visible: screen.visibleFrame),
-                display: false)
-        }
-        panel.orderFrontRegardless()
+        if visible { panel.orderFrontRegardless() } else { panel.orderOut(nil) }
+    }
+
+    /// Moves to the screen in use. Not called again during a dictation, so the character does not jump.
+    private func place() {
+        guard let screen = NSScreen.main else { return }
+        panel.setFrame(
+            PanelPlacement.frame(size: CharacterView.size, screen: screen.frame, visible: screen.visibleFrame),
+            display: false)
     }
 
     private func makePanel() -> NSPanel {

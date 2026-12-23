@@ -49,6 +49,22 @@ import ZabuCore
         try await Task.sleep(for: .milliseconds(80))
         #expect(stage.level == 0)
     }
+    @Test func choosesTheScreenWhenListeningStarts() {
+        let stage = makeStage()
+        var placements = 0
+        stage.onPlace = { placements += 1 }
+        stage.present(problem)
+        #expect(placements == 1)
+        stage.present(listening)
+        #expect(placements == 2)
+        // Held to hands-free, and then writing, is still the same dictation.
+        stage.present(Presentation(pose: .listening, message: "แตะ F5 เมื่อพูดจบ", showsLevel: true))
+        stage.present(writing)
+        #expect(placements == 2)
+        stage.present(nil)
+        stage.present(listening)
+        #expect(placements == 3)
+    }
     @Test func leavingNothingDoesNothing() {
         let stage = makeStage()
         stage.present(nil)

@@ -80,8 +80,8 @@ struct ZabuDog<Content: View>: View, Animatable {
     static func width(bodyLength: CGFloat) -> CGFloat { (end(bodyLength) + 80) * scale }
 
     private let pose: Pose
-    private var earLift: CGFloat
-    private var bodyLength: CGFloat
+    private nonisolated var earLift: CGFloat
+    private nonisolated var bodyLength: CGFloat
     private let content: Content
 
     /// `bodyLength` is the room for the content, in points.
@@ -93,8 +93,8 @@ struct ZabuDog<Content: View>: View, Animatable {
     }
 
     nonisolated var animatableData: AnimatablePair<CGFloat, CGFloat> {
-        get { MainActor.assumeIsolated { AnimatablePair(earLift, bodyLength) } }
-        set { MainActor.assumeIsolated { (earLift, bodyLength) = (newValue.first, newValue.second) } }
+        get { AnimatablePair(earLift, bodyLength) }
+        set { (earLift, bodyLength) = (newValue.first, newValue.second) }
     }
 
     var body: some View {

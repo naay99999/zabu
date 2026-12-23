@@ -21,14 +21,14 @@ private struct GeneralSettings: View {
         Form {
             Section("ปุ่มลัด") { HotkeyPicker(model: model) }
             Section("ซาบู") {
-                Toggle("แสดงซาบูตอนฟัง", isOn: Binding(
-                    get: { model.settings.showsCharacter }, set: { on in model.update { $0.showsCharacter = on } }))
                 Toggle(isOn: Binding(
-                    get: { model.settings.movesWithVoice }, set: { on in model.update { $0.movesWithVoice = on } })
+                    get: { model.settings.showsCharacter }, set: { on in model.update { $0.showsCharacter = on } })
                 ) {
-                    Text("ขยับตามเสียง")
+                    Text("แสดงซาบูตอนฟัง")
                     Text("การแจ้งปัญหายังขึ้นเสมอ แม้ปิดซาบูไว้")
                 }
+                Toggle("ขยับตามเสียง", isOn: Binding(
+                    get: { model.settings.movesWithVoice }, set: { on in model.update { $0.movesWithVoice = on } }))
                 .disabled(!model.settings.showsCharacter)
             }
             Section("โมเดล") {

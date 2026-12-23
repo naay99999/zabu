@@ -15,6 +15,8 @@ import ZabuSystem
     @ObservationIgnored private(set) var isOnScreen = false
     @ObservationIgnored private(set) var exit: Task<Void, Never>?
     @ObservationIgnored var onScreenChange: ((Bool) -> Void)?
+    /// Time to choose the screen: on appearing, and when a dictation starts while something else is showing.
+    @ObservationIgnored var onPlace: (() -> Void)?
     @ObservationIgnored private var listening: Task<Void, Never>?
     @ObservationIgnored private let exitTime: Duration
     @ObservationIgnored private let readLevel: () -> Float
@@ -28,6 +30,8 @@ import ZabuSystem
         guard let next else { return leave() }
         exit?.cancel()
         exit = nil
+        let isSameDictation = isUp && presentation?.showsLevel == true
+        if !isOnScreen || (next.showsLevel && !isSameDictation) { onPlace?() }
         presentation = next
         if next.showsLevel { listen() } else { stopListening() }
         if !isOnScreen {

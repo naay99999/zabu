@@ -162,8 +162,11 @@ extension TextInserter: TextInserting {}
 
     private func startRecording() {
         clearNotice()
+        let started = now()
         do {
             try recorder.start()
+            // The character appears after this, so it has to stay under 0.1 s.
+            logger.notice("Microphone started in \(self.now() - started, format: .fixed(precision: 3)) s")
         } catch {
             logger.error("Recording failed to start: \(error)")
             _ = machine.handle(.cancel)
