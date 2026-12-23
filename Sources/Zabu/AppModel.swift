@@ -22,6 +22,12 @@ import ZabuSystem
     private(set) var hasAccessibility = false
     private(set) var hotkeyIsActive = false
     var hotkeyProblem: String?
+    /// The latest change works now but will be gone after a restart.
+    private(set) var settingsNotSaved = false
+    private(set) var loginItemStatus: LoginItemStatus
+    private(set) var loginItemFailed = false
+
+    @ObservationIgnored private let loginItem: any LoginItem
 
     @ObservationIgnored private let settingsStore: SettingsStore
     @ObservationIgnored private let store: ModelStore
@@ -36,7 +42,9 @@ import ZabuSystem
     var isSetUp: Bool { hasMicrophone && hasAccessibility && modelStatus == .ready && hotkeyIsActive }
     var modelSize: Int64 { store.manifest.totalSize }
 
-    init(folder: URL = .applicationSupportDirectory.appending(path: "Zabu")) {
+    init(folder: URL = .applicationSupportDirectory.appending(path: "Zabu"), loginItem: any LoginItem = SystemLoginItem()) {
+        self.loginItem = loginItem
+        loginItemStatus = loginItem.status
         let settingsStore = SettingsStore(url: folder.appending(path: "settings.json"))
         let settings = settingsStore.load()
         let store = ModelStore(root: folder.appending(path: "Models"), manifest: .visaiOffline)
@@ -111,7 +119,12 @@ import ZabuSystem
         settings = updated
         settingsBox.value = updated
         applyBarSettings()
-        try? settingsStore.save(updated)
+        do {
+            try settingsStore.save(updated)
+            settingsNotSaved = false
+        } catch {
+            settingsNotSaved = true
+        }
         if modeChanged { Task { [engine] in await engine.setMode(updated.mode) } }
     }
 
@@ -159,6 +172,22 @@ import ZabuSystem
         if hotkey == .micKey { remapper.restore() }
         hotkeyIsActive = false
         return false
+    }
+
+    // MARK: Login
+
+    func setOpensAtLogin(_ on: Bool) {
+        do {
+            try loginItem.set(on)
+            loginItemFailed = false
+        } catch {
+            loginItemFailed = true
+        }
+        refreshLoginItem()
+    }
+
+    func refreshLoginItem() {
+        loginItemStatus = loginItem.status
     }
 
     // MARK: Permissions

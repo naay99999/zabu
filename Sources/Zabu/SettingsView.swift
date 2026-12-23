@@ -1,16 +1,37 @@
 import SwiftUI
 import ZabuCore
+import ZabuSystem
 
 struct SettingsView: View {
     let model: AppModel
 
     var body: some View {
+        VStack(spacing: 0) {
+            if model.settingsNotSaved { SettingsProblem().padding(.top, 10) }
+            tabs
+        }
+        .frame(width: 560, height: 480)
+        // The user can change it in System Settings while this window is open.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            model.refreshLoginItem()
+        }
+        .onAppear { model.refreshLoginItem() }
+    }
+
+    private var tabs: some View {
         TabView {
             GeneralSettings(model: model).tabItem { Label("ทั่วไป", systemImage: "gearshape") }
             VocabularySettings(model: model).tabItem { Label("ศัพท์", systemImage: "character.book.closed") }
             AboutView().tabItem { Label("เกี่ยวกับ", systemImage: "info.circle") }
         }
-        .frame(width: 560, height: 480)
+    }
+}
+
+struct SettingsProblem: View {
+    static let text = "บันทึกไม่สำเร็จ การเปลี่ยนล่าสุดจะหายเมื่อปิดแอป ตรวจพื้นที่ว่างในเครื่อง"
+
+    var body: some View {
+        Label(Self.text, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.red)
     }
 }
 
@@ -61,6 +82,19 @@ private struct GeneralSettings: View {
                     if model.modelStatus == .ready {
                         Button("ลบโมเดล", role: .destructive) { Task { await model.deleteModel() } }
                     }
+                }
+            }
+            Section("การเปิดแอป") {
+                Toggle("เปิด Zabu เมื่อเข้าเครื่อง", isOn: Binding(
+                    get: { model.loginItemStatus != .off }, set: { model.setOpensAtLogin($0) }))
+                if model.loginItemStatus == .needsApproval {
+                    LabeledContent("macOS ปิดไว้ ต้องอนุญาตใน Login Items") {
+                        Button("เปิด System Settings…") { SystemLoginItem.openSystemSettings() }
+                    }
+                }
+                if model.loginItemFailed {
+                    Label("เปลี่ยนไม่สำเร็จ ลองย้าย Zabu ไปไว้ใน Applications", systemImage: "exclamationmark.triangle")
+                        .font(.caption).foregroundStyle(.red)
                 }
             }
             Section("ข้อความ") {

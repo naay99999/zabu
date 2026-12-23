@@ -20,7 +20,7 @@ struct HotkeyPicker: View {
             Text("ปุ่มไมค์: ระหว่างเปิด Zabu ปุ่มนี้จะไม่เปิด Dictation และ Siri และจะกลับเป็นเหมือนเดิมเมื่อปิดแอป")
                 .font(.caption).foregroundStyle(.secondary)
             if isCapturing {
-                Text("กดปุ่ม F หรือปุ่มร่วมกับ ⌃ ⌥ ⌘ (กด Esc เพื่อยกเลิก)").font(.caption)
+                Text("กดปุ่ม F หรือปุ่มร่วมกับ ⌃ หรือ ⌥ (กด Esc เพื่อยกเลิก)").font(.caption)
             }
             if let problem = model.hotkeyProblem {
                 Label(problem, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.red)

@@ -14,6 +14,13 @@ import ZabuCore
         #expect(Shortcut.hotkey(keyCode: UInt16(kVK_ANSI_A), modifiers: [.shift]) == nil)
         #expect(Shortcut.hotkey(keyCode: UInt16(kVK_Escape), modifiers: [.command]) == nil)
     }
+    @Test func rejectsCommonAppShortcuts() {
+        // ⌘V would stop paste from working everywhere, including Zabu's own.
+        #expect(Shortcut.hotkey(keyCode: UInt16(kVK_ANSI_V), modifiers: [.command]) == nil)
+        #expect(Shortcut.hotkey(keyCode: UInt16(kVK_ANSI_Z), modifiers: [.command, .shift]) == nil)
+        #expect(Shortcut.hotkey(keyCode: UInt16(kVK_ANSI_V), modifiers: [.command, .option]) != nil)
+        #expect(Shortcut.hotkey(keyCode: UInt16(kVK_F6), modifiers: [.command]) != nil)
+    }
     @Test func names() {
         #expect(Shortcut.name(of: .micKey) == "ปุ่มไมค์ (F5)")
         #expect(Shortcut.name(of: .fn) == "Fn / 🌐")

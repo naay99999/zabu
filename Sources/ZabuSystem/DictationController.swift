@@ -43,6 +43,8 @@ extension TextInserter: TextInserting {}
     private var machine = DictationMachine()
     private var model = Model.notLoaded
     private var notice: String?
+    /// Kept back, because it would hide that the microphone is on.
+    @ObservationIgnored private var lateNotice: String?
     /// Kept in memory only.
     public private(set) var lastTranscript: String?
     /// What the user has said so far in this recording. Never stored, and never what gets inserted.
@@ -77,6 +79,13 @@ extension TextInserter: TextInserting {}
     }
 
     public var isActive: Bool { machine.state != .idle }
+
+    private var isRecording: Bool {
+        switch machine.state {
+        case .held, .latched: true
+        case .idle, .transcribing: false
+        }
+    }
 
     public var status: Status {
         if let notice { return .notice(notice) }
@@ -158,6 +167,7 @@ extension TextInserter: TextInserting {}
         case .cancelTranscription:
             run += 1
             work?.cancel()
+            clearNotice()
         case .notifyBusy: show("กำลังถอดเสียงอยู่")
         case .notifyNotReady:
             switch model {
@@ -165,6 +175,10 @@ extension TextInserter: TextInserting {}
             case .failed: show("โหลดโมเดลไม่สำเร็จ เปิดเมนู Zabu เพื่อลองใหม่")
             case .notLoaded, .loaded: show("ยังตั้งค่าไม่เสร็จ เปิด Zabu จาก menu bar")
             }
+        }
+        if !isRecording, let late = lateNotice {
+            lateNotice = nil
+            show(late)
         }
         if isActive != wasActive { onActivityChange?(isActive) }
     }
@@ -259,6 +273,10 @@ extension TextInserter: TextInserting {}
     }
 
     private func show(_ message: String) {
+        guard !isRecording else {
+            lateNotice = message
+            return
+        }
         clearNotice()
         notice = message
         onNotice?(message)

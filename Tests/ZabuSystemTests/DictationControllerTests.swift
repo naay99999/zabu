@@ -49,8 +49,13 @@ private actor FakeEngine: TranscriptionEngine {
     var decision = PasteDecision.paste
     func insert(_ text: String, targetPID: pid_t?) async -> PasteDecision {
         inserted.append((text, targetPID))
+        if isSlow { await withCheckedContinuation { waiting = $0 } }
         return decision
     }
+    var isSlow = false
+    private var waiting: CheckedContinuation<Void, Never>?
+    var isWaiting: Bool { waiting != nil }
+    func finish() { isSlow = false; waiting?.resume(); waiting = nil }
 }
 
 @Suite @MainActor struct DictationControllerTests {
@@ -281,6 +286,31 @@ private actor FakeEngine: TranscriptionEngine {
         await engine.answer(.success("ทดสอบ"))
         await c.work?.value
         #expect(c.status == .notice("คัดลอกข้อความไว้แล้ว กด ⌘V เพื่อวาง"))
+    }
+
+    @Test func cancellingRemovesTheTimeLimitNotice() async {
+        let c = await makeController()
+        c.press()
+        c.interrupted(.timeLimit)
+        c.cancel()
+        #expect(c.activity == .idle)
+    }
+
+    @Test func lateNoticeWaitsForTheRecordingToEnd() async {
+        inserter.decision = .clipboardOnly(.appChanged)
+        inserter.isSlow = true
+        let c = await makeController()
+        hold(c)
+        await engine.answer(.success("ทดสอบ"))
+        await wait { inserter.isWaiting }
+        let first = c.work
+        c.press()
+        inserter.finish()
+        await first?.value
+        #expect(c.activity == .listening(handsFree: false))
+        world.time += 1
+        c.release()
+        #expect(c.activity == .notice("คัดลอกข้อความไว้แล้ว กด ⌘V เพื่อวาง"))
     }
 
     @Test func emptyTranscriptIsNotInserted() async {

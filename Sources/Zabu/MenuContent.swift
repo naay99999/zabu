@@ -14,6 +14,7 @@ struct MenuContent: View {
             Button("ลองโหลดโมเดลอีกครั้ง") { Task { await model.controller.load() } }
             Text("ถ้ายังไม่ได้ ให้ลบแล้วดาวน์โหลดใหม่ในหน้าตั้งค่า")
         }
+        if model.settingsNotSaved { Text(SettingsProblem.text) }
         if !model.isSetUp {
             Button("ตั้งค่าให้เสร็จ…") { windows.show(.onboarding) }
         }
