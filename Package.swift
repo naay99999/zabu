@@ -6,6 +6,10 @@ let package = Package(
     platforms: [.macOS(.v15)],
     targets: [
         .target(name: "ZabuCore", resources: [.process("Resources")]),
-        .testTarget(name: "ZabuCoreTests", dependencies: ["ZabuCore"]),
+        .target(name: "ZabuSpeech", dependencies: ["ZabuCore"]),
+        .executableTarget(name: "zabu-eval", dependencies: ["ZabuCore", "ZabuSpeech"]),
+        .target(name: "TestSupport", path: "Tests/TestSupport"),
+        .testTarget(name: "ZabuCoreTests", dependencies: ["ZabuCore", "TestSupport"]),
+        .testTarget(name: "ZabuSpeechTests", dependencies: ["ZabuSpeech", "TestSupport"]),
     ]
 )
