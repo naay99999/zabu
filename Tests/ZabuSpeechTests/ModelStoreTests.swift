@@ -1,0 +1,159 @@
+import CryptoKit
+import Foundation
+import Synchronization
+import Testing
+@testable import ZabuSpeech
+
+/// Answers requests from memory so the tests never touch the network.
+final class FakeServer: URLProtocol, @unchecked Sendable {
+    struct State {
+        var files: [String: Data] = [:]
+        var status: Int?
+        var ignoresRange = false
+        var ranges: [String: String] = [:]
+    }
+    static let hosts = Mutex<[String: State]>([:])
+
+    static func session() -> URLSession {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [FakeServer.self]
+        return URLSession(configuration: configuration)
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        let url = request.url!, range = request.value(forHTTPHeaderField: "Range")
+        let (status, body) = Self.hosts.withLock { hosts -> (Int, Data) in
+            let state = hosts[url.host()!]!
+            let path = String(url.path().dropFirst())
+            if let range { hosts[url.host()!]!.ranges[path] = range }
+            if let status = state.status { return (status, Data("oops".utf8)) }
+            guard let file = state.files[path] else { return (404, Data()) }
+            if let range, !state.ignoresRange, let start = Int(range.dropFirst(6).dropLast()) {
+                return (206, file.dropFirst(start))
+            }
+            return (200, file)
+        }
+        let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: body)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+}
+
+@Suite struct ModelStoreTests {
+    private let host = "h\(UUID().uuidString.lowercased())"
+    private let root = FileManager.default.temporaryDirectory.appending(path: "zabu-\(UUID().uuidString)")
+    private let files = ["a/weights.bin": Data("0123456789".utf8), "tokenizer.model": Data("hello".utf8)]
+
+    private func makeStore(expecting: [String: Data]? = nil, available: Int64 = .max) -> ModelStore {
+        FakeServer.hosts.withLock { $0[host] = .init(files: files) }
+        let manifest = ModelManifest(
+            baseURL: URL(string: "https://\(host)/")!,
+            files: (expecting ?? files).sorted { $0.key < $1.key }.map { path, data in
+                let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+                return ModelFile(path: path, size: Int64(data.count), sha256: hash)
+            })
+        return ModelStore(root: root, manifest: manifest, session: FakeServer.session(), availableBytes: { available })
+    }
+
+    private func server(_ change: (inout FakeServer.State) -> Void) {
+        FakeServer.hosts.withLock { change(&$0[host]!) }
+    }
+
+    private func writePart(_ store: ModelStore, _ path: String, _ text: String) throws {
+        let url = store.modelDirectory.appending(path: path + ".part")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: url)
+    }
+
+    private func read(_ store: ModelStore, _ path: String) -> Data? {
+        try? Data(contentsOf: store.modelDirectory.appending(path: path))
+    }
+
+    private func cleanUp() { try? FileManager.default.removeItem(at: root) }
+
+    @Test func manifestTotal() {
+        #expect(ModelManifest.visaiOffline.files.count == 12)
+        #expect(ModelManifest.visaiOffline.totalSize == 409_383_239)
+        #expect(ModelManifest.visaiOffline.files.allSatisfy { $0.sha256.count == 64 })
+    }
+
+    @Test func downloadsAndVerifies() async throws {
+        defer { cleanUp() }
+        let store = makeStore()
+        #expect(await store.status() == .missing)
+        let progress = Mutex<[Int64]>([])
+        try await store.download { value in progress.withLock { $0.append(value) } }
+        #expect(await store.status() == .ready)
+        #expect(read(store, "a/weights.bin") == files["a/weights.bin"])
+        progress.withLock { values in
+            #expect(values.last == 15)
+            #expect(values == values.sorted())
+        }
+    }
+
+    @Test func resumesPartialFile() async throws {
+        defer { cleanUp() }
+        let store = makeStore()
+        try writePart(store, "a/weights.bin", "01234")
+        #expect(await store.status() == .partial(5))
+        try await store.download { _ in }
+        #expect(FakeServer.hosts.withLock { $0[host]!.ranges } == ["a/weights.bin": "bytes=5-"])
+        #expect(read(store, "a/weights.bin") == files["a/weights.bin"])
+    }
+
+    @Test func serverIgnoringRangeRestartsFile() async throws {
+        defer { cleanUp() }
+        let store = makeStore()
+        server { $0.ignoresRange = true }
+        try writePart(store, "a/weights.bin", "01234")
+        try await store.download { _ in }
+        #expect(read(store, "a/weights.bin") == files["a/weights.bin"])
+    }
+
+    @Test func fullPartIsVerifiedWithoutDownloading() async throws {
+        defer { cleanUp() }
+        let store = makeStore()
+        try writePart(store, "a/weights.bin", "0123456789")
+        try await store.download { _ in }
+        #expect(FakeServer.hosts.withLock { $0[host]!.ranges } == [:])
+        #expect(await store.status() == .ready)
+    }
+
+    @Test func checksumMismatchThrowsAndRemovesPart() async throws {
+        defer { cleanUp() }
+        let store = makeStore(expecting: ["tokenizer.model": Data("HELLO".utf8)])
+        await #expect(throws: ModelStoreError.checksumMismatch("tokenizer.model")) { try await store.download { _ in } }
+        #expect(read(store, "tokenizer.model") == nil && read(store, "tokenizer.model.part") == nil)
+    }
+
+    @Test func httpErrorKeepsPart() async throws {
+        defer { cleanUp() }
+        let store = makeStore()
+        server { $0.status = 503 }
+        try writePart(store, "a/weights.bin", "01234")
+        await #expect(throws: ModelStoreError.http(503)) { try await store.download { _ in } }
+        #expect(read(store, "a/weights.bin.part") == Data("01234".utf8))
+    }
+
+    @Test func refusesWhenDiskIsNearlyFull() async throws {
+        defer { cleanUp() }
+        let store = makeStore(available: 29)
+        await #expect(throws: ModelStoreError.notEnoughDisk(needed: 30)) { try await store.download { _ in } }
+    }
+
+    @Test func deleteReturnsToMissing() async throws {
+        defer { cleanUp() }
+        let store = makeStore()
+        try await store.download { _ in }
+        try FileManager.default.createDirectory(at: store.compiledCache, withIntermediateDirectories: true)
+        try await store.delete()
+        #expect(await store.status() == .missing)
+        #expect(!FileManager.default.fileExists(atPath: store.compiledCache.path))
+        try await store.delete()
+    }
+}
