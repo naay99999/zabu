@@ -29,6 +29,58 @@ import ZabuCore
         }.padding().background(Color(white: 0.7)), "character.png")
     }
 
+    /// Every window in light and dark, with made-up settings in a temporary folder and no network.
+    @Test func windows() async throws {
+        let home = FileManager.default.temporaryDirectory.appending(path: "zabu-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: home) }
+        func model(_ name: String, _ change: (inout UserSettings) -> Void = { _ in }) throws -> AppModel {
+            let folder = home.appending(path: name)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            // A file where the models belong makes a download fail before it reaches the network.
+            try Data().write(to: folder.appending(path: "Models"))
+            let model = AppModel(folder: folder)
+            model.update(change)
+            return model
+        }
+        let empty = try model("empty")
+        let taught = try model("taught") {
+            $0.vocabulary = [.init(term: "branch", aliases: ["บาส", "บรานช์"]), .init(term: "Redux", aliases: ["รีดัก"])]
+        }
+        let broken = try model("broken")
+        broken.startDownload()
+        while broken.download == .running(0) { try await Task.sleep(for: .milliseconds(10)) }
+        broken.hotkeyProblem = "มีแอปอื่นเปลี่ยนการทำงานของปุ่มไมค์ไว้แล้ว เลือกปุ่มอื่นแทน"
+
+        let one = CorrectionView(model: taught, original: "สร้างบาสใหม่", replacements: []) {}
+        try photograph(OnboardingView(model: empty) {}, "w1-onboarding")
+        try photograph(OnboardingView(model: broken) {}, "w2-onboarding-problems")
+        try photograph(SettingsView(model: taught), "w3-general")
+        try photograph(VocabularySettings(model: taught).frame(width: 560, height: 480), "w4-words")
+        try photograph(VocabularySettings(model: empty).frame(width: 560, height: 480), "w5-no-words")
+        try photograph(AboutView().frame(width: 560, height: 480), "w6-about")
+        try photograph(one, "w7-correction-unchanged")
+        try photograph(CorrectionView(model: taught, original: "สร้าง บาส ใหม่", edited: "สร้าง branch ใหม่", replacements: []) {}, "w8-correction-one")
+        try photograph(CorrectionView(
+            model: taught, original: "เปิด บาส แล้ว แก้ บัก ใน รีดัก กับ สไตร ก่อน ดีพลอย ขึ้น เวอเซล",
+            edited: "เปิด branch แล้ว แก้ bug ใน Redux กับ Stripe ก่อน deploy ขึ้น Vercel", replacements: []) {}, "w9-correction-many")
+    }
+
+    private func photograph(_ view: some View, _ name: String) throws {
+        for (suffix, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+            let window = NSWindow(contentViewController: NSHostingController(
+                rootView: view.background(Color(nsColor: .windowBackgroundColor))))
+            window.isReleasedWhenClosed = false
+            window.appearance = NSAppearance(named: appearance)
+            let content = try #require(window.contentView)
+            content.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: .now + 0.05)
+            let image = try #require(content.bitmapImageRepForCachingDisplay(in: content.bounds))
+            content.cacheDisplay(in: content.bounds, to: image)
+            try #require(image.representation(using: .png, properties: [:]))
+                .write(to: folder.appending(path: "\(name)-\(suffix).png"))
+        }
+    }
+
     /// Shows the real panel in each state and photographs only that window.
     @Test func panel() async throws {
         let stage = CharacterStage { 0.7 }

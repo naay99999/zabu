@@ -79,7 +79,10 @@ import ZabuSystem
             window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
             window.title = "ตั้งค่า Zabu"
         case .correction:
-            window = NSWindow(contentViewController: NSHostingController(rootView: CorrectionView(model: model) { [weak self] in self?.close(.correction) }))
+            let view = CorrectionView(
+                model: model, original: model.controller.lastTranscript ?? "",
+                replacements: model.controller.lastReplacements) { [weak self] in self?.close(.correction) }
+            window = NSWindow(contentViewController: NSHostingController(rootView: view))
             window.title = "แก้ข้อความล่าสุด"
         }
         window.styleMask = [.titled, .closable]

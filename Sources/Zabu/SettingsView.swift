@@ -20,6 +20,17 @@ private struct GeneralSettings: View {
     var body: some View {
         Form {
             Section("ปุ่มลัด") { HotkeyPicker(model: model) }
+            Section("ซาบู") {
+                Toggle("แสดงซาบูตอนฟัง", isOn: Binding(
+                    get: { model.settings.showsCharacter }, set: { on in model.update { $0.showsCharacter = on } }))
+                Toggle(isOn: Binding(
+                    get: { model.settings.movesWithVoice }, set: { on in model.update { $0.movesWithVoice = on } })
+                ) {
+                    Text("ขยับตามเสียง")
+                    Text("การแจ้งปัญหายังขึ้นเสมอ แม้ปิดซาบูไว้")
+                }
+                .disabled(!model.settings.showsCharacter)
+            }
             Section("โมเดล") {
                 Picker("โหมด", selection: Binding(get: { model.settings.mode }, set: { mode in model.update { $0.mode = mode } })) {
                     Text("ละเอียด (แนะนำ)").tag(EngineMode.accurate)
@@ -43,7 +54,7 @@ private struct GeneralSettings: View {
     }
 }
 
-private struct VocabularySettings: View {
+struct VocabularySettings: View {
     let model: AppModel
     @State private var term = ""
     @State private var aliases = ""
@@ -53,7 +64,15 @@ private struct VocabularySettings: View {
     }
 
     var body: some View {
+        let count = model.settings.learnedWordCount
         Form {
+            Section {
+                ZabuBanner(.greeting) {
+                    Text(count == 0 ? "ซาบูยังไม่รู้จักคำของคุณ" : "ซาบูจำคำของคุณได้ \(count) คำแล้ว").font(.headline)
+                    Text("แก้คำที่ผิดจากเมนู “แก้ข้อความล่าสุด” หรือเพิ่มเองด้านล่าง").foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 6)
+            }
             Section("ศัพท์ของฉัน") {
                 ForEach(model.settings.vocabulary) { entry in
                     LabeledContent(entry.term) {
@@ -107,10 +126,16 @@ private struct VocabularySettings: View {
     }
 }
 
-private struct AboutView: View {
+struct AboutView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Zabu").font(.title.bold())
+            HStack(spacing: 14) {
+                ZabuHead(.ready).frame(height: 64)
+                VStack(alignment: .leading) {
+                    Text("Zabu").font(.title.bold())
+                    Text("ยิ่งใช้ ยิ่งรู้ใจ").foregroundStyle(.secondary)
+                }
+            }
             Text("แปลงเสียงพูดเป็นข้อความบนเครื่องของคุณ โค้ดใช้สัญญาอนุญาต MIT")
             Divider()
             Text("โมเดลเสียง").font(.headline)

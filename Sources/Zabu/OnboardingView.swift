@@ -5,10 +5,27 @@ struct OnboardingView: View {
     let close: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text("พูดไทยปนอังกฤษ แล้วได้ข้อความที่ cursor").font(.title2.bold())
-            Text("เสียงและข้อความอยู่ในเครื่องนี้เท่านั้น ใช้อินเทอร์เน็ตเฉพาะตอนดาวน์โหลดโมเดล").foregroundStyle(.secondary)
+        VStack(spacing: 0) {
+            ZabuBanner(.greeting, headHeight: 84) {
+                Text("สวัสดี ซาบูเอง").font(.title2.bold())
+                Text("พูดมาได้เลย เดี๋ยวพิมพ์ให้ เสียงของคุณอยู่ในเครื่องนี้เท่านั้น").foregroundStyle(.secondary)
+            }
+            .padding(EdgeInsets(top: 14, leading: 24, bottom: 14, trailing: 24))
+            .background(ZabuTint())
+            steps.padding(24)
+        }
+        .frame(width: 520)
+        .task {
+            // System Settings does not tell apps when a permission changes.
+            while !Task.isCancelled {
+                model.refreshPermissions()
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
 
+    private var steps: some View {
+        VStack(alignment: .leading, spacing: 20) {
             step(1, "ไมโครโฟน", "ใช้ฟังเสียงเฉพาะตอนที่คุณกดปุ่ม", isDone: model.hasMicrophone) {
                 Button("อนุญาต…") { Task { await model.requestMicrophone() } }
             }
@@ -25,15 +42,6 @@ struct OnboardingView: View {
             HStack {
                 Spacer()
                 Button("เริ่มใช้งาน", action: close).keyboardShortcut(.defaultAction).disabled(!model.isSetUp)
-            }
-        }
-        .padding(24)
-        .frame(width: 520)
-        .task {
-            // System Settings does not tell apps when a permission changes.
-            while !Task.isCancelled {
-                model.refreshPermissions()
-                try? await Task.sleep(for: .seconds(1))
             }
         }
     }

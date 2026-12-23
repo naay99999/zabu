@@ -35,8 +35,7 @@ import ZabuSystem
     var isSetUp: Bool { hasMicrophone && hasAccessibility && modelStatus == .ready && hotkeyIsActive }
     var modelSize: Int64 { store.manifest.totalSize }
 
-    init() {
-        let folder = URL.applicationSupportDirectory.appending(path: "Zabu")
+    init(folder: URL = .applicationSupportDirectory.appending(path: "Zabu")) {
         let settingsStore = SettingsStore(url: folder.appending(path: "settings.json"))
         let settings = settingsStore.load()
         let store = ModelStore(root: folder.appending(path: "Models"), manifest: .visaiOffline)
