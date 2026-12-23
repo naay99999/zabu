@@ -1,4 +1,5 @@
 import AVFoundation
+import ZabuCore
 
 /// Collects audio in any format as 16 kHz mono.
 struct SampleBuffer {
@@ -56,10 +57,15 @@ final class SampleSink: @unchecked Sendable {
     private let lock = NSLock()
     private var buffer = SampleBuffer()
     private var failure: (any Error)?
+    private var meter = LevelMeter()
+
+    var level: Float { lock.withLock { meter.level } }
 
     func append(_ chunk: AVAudioPCMBuffer) {
         lock.withLock {
+            let before = buffer.samples.count
             do { try buffer.append(chunk) } catch { failure = error }
+            meter.add(buffer.samples[before...])
         }
     }
 
@@ -79,11 +85,12 @@ final class SampleSink: @unchecked Sendable {
 /// Records the default microphone into memory. Nothing is written to disk.
 @MainActor public final class AudioRecorder {
     public enum Failure: Error { case noMicrophone, notAuthorized }
+    public enum Interruption: Sendable { case noMicrophone, timeLimit }
 
     public static let maxDuration: TimeInterval = 300
 
-    /// No microphone is left or the time limit was reached. `stop()` still returns what was recorded.
-    public var onInterrupted: (() -> Void)?
+    /// Recording ended by itself. `stop()` still returns what was recorded.
+    public var onInterrupted: ((Interruption) -> Void)?
 
     private(set) var sink = SampleSink()
     private var engine: AVAudioEngine?
@@ -103,7 +110,7 @@ final class SampleSink: @unchecked Sendable {
         try startEngine()
         limit = Task { [weak self] in
             try? await Task.sleep(for: .seconds(Self.maxDuration))
-            if !Task.isCancelled { self?.handleInterruption() }
+            if !Task.isCancelled { self?.handleInterruption(.timeLimit) }
         }
     }
 
@@ -114,6 +121,11 @@ final class SampleSink: @unchecked Sendable {
 
     public func discard() {
         _ = try? stop()
+    }
+
+    /// How loud it is right now, from 0 to 1. Zero when not recording.
+    public func level() -> Float {
+        engine == nil ? 0 : sink.level
     }
 
     private func startEngine() throws {
@@ -141,14 +153,14 @@ final class SampleSink: @unchecked Sendable {
     private func handleDeviceChange() {
         guard let engine, !engine.isRunning else { return }
         stopEngine()
-        do { try startEngine() } catch { handleInterruption() }
+        do { try startEngine() } catch { handleInterruption(.noMicrophone) }
     }
 
-    func handleInterruption() {
+    func handleInterruption(_ reason: Interruption) {
         guard !wasInterrupted else { return }
         wasInterrupted = true
         tearDown()
-        onInterrupted?()
+        onInterrupted?(reason)
     }
 
     /// Built outside the main actor because the audio thread calls it.

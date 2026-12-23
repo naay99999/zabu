@@ -57,13 +57,29 @@ import Testing
     @Test @MainActor func interruptionKeepsAudio() throws {
         let recorder = AudioRecorder()
         var interruptions = 0
-        recorder.onInterrupted = { interruptions += 1 }
+        recorder.onInterrupted = {
+            #expect($0 == .noMicrophone)
+            interruptions += 1
+        }
         for chunk in sine(rate: 16000, channels: 1) { recorder.sink.append(chunk) }
-        recorder.handleInterruption()
-        recorder.handleInterruption()
+        recorder.handleInterruption(.noMicrophone)
+        recorder.handleInterruption(.timeLimit)
         #expect(interruptions == 1)
         #expect(abs(try recorder.stop().count - 16000) <= 200)
         #expect(try recorder.stop().isEmpty)
+    }
+
+    @Test func sinkReportsLoudness() {
+        let sink = SampleSink()
+        #expect(sink.level == 0)
+        for chunk in sine(rate: 48000, channels: 1) { sink.append(chunk) }
+        #expect(sink.level > 0.9)
+    }
+
+    @Test @MainActor func idleRecorderHasNoLevel() {
+        let recorder = AudioRecorder()
+        for chunk in sine(rate: 16000, channels: 1) { recorder.sink.append(chunk) }
+        #expect(recorder.level() == 0)
     }
 
     @Test @MainActor func discardDropsAudio() throws {

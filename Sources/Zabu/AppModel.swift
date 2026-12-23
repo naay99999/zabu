@@ -52,7 +52,7 @@ import ZabuSystem
         controller = DictationController(
             engine: engine, recorder: recorder, inserter: TextInserter(), settings: { current.value })
 
-        recorder.onInterrupted = { [controller] in controller.interrupted() }
+        recorder.onInterrupted = { [controller] in controller.interrupted($0) }
         hotkeys.onPress = { [controller] in controller.press(at: $0) }
         hotkeys.onRelease = { [controller] in controller.release(at: $0) }
         hotkeys.onEscape = { [controller] in controller.cancel() }

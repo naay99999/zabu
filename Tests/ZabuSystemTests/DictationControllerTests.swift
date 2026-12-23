@@ -33,6 +33,7 @@ private actor FakeEngine: TranscriptionEngine {
     var stopError: (any Error)?
     func stop() throws -> [Float] { if let stopError { throw stopError }; return samples }
     func discard() { discards += 1 }
+    func level() -> Float { 0.7 }
 }
 
 @MainActor private final class FakeInserter: TextInserting {
@@ -141,11 +142,36 @@ private actor FakeEngine: TranscriptionEngine {
     @Test func interruptionTranscribesPartialAudio() async {
         let c = await makeController()
         c.press()
-        c.interrupted()
+        c.interrupted(.noMicrophone)
         #expect(c.status == .transcribing)
         await engine.answer(.success("ครึ่งเดียว"))
         await c.work?.value
         #expect(inserter.inserted.map(\.text) == ["ครึ่งเดียว"])
+    }
+
+    @Test func timeLimitSaysWhyItStoppedAndKeepsTheText() async {
+        let c = await makeController()
+        c.press()
+        c.interrupted(.timeLimit)
+        #expect(c.activity == .notice("ครบ 5 นาทีแล้ว กำลังเขียนให้"))
+        await engine.answer(.success("ยังอยู่ครบ"))
+        await c.work?.value
+        #expect(inserter.inserted.map(\.text) == ["ยังอยู่ครบ"])
+    }
+
+    @Test func activityTellsHoldingFromHandsFree() async {
+        let c = await makeController()
+        #expect(c.activity == .idle)
+        c.press(at: 0)
+        #expect(c.activity == .listening(handsFree: false))
+        #expect(c.level() == 0.7)
+        c.release(at: 0.1)
+        #expect(c.activity == .listening(handsFree: true))
+        c.press(at: 5)
+        #expect(c.activity == .transcribing)
+        await engine.answer(.success("ก"))
+        await c.work?.value
+        #expect(c.activity == .idle)
     }
 
     @Test func pressWhileTranscribingSaysBusy() async {

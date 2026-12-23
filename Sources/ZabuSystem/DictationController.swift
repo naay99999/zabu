@@ -8,6 +8,7 @@ import ZabuSpeech
     func start() throws
     func stop() throws -> [Float]
     func discard()
+    func level() -> Float
 }
 
 @MainActor public protocol TextInserting: AnyObject {
@@ -85,6 +86,20 @@ extension TextInserter: TextInserting {}
         }
     }
 
+    /// What the character should be doing.
+    public var activity: Activity {
+        if let notice { return .notice(notice) }
+        switch machine.state {
+        case .held: return .listening(handsFree: false)
+        case .latched: return .listening(handsFree: true)
+        case .transcribing: return .transcribing
+        case .idle: return .idle
+        }
+    }
+
+    /// How loud the microphone hears the user, from 0 to 1.
+    public func level() -> Float { recorder.level() }
+
     /// Stays true while a notice covers the status.
     public var loadFailed: Bool { model == .failed }
 
@@ -117,8 +132,12 @@ extension TextInserter: TextInserting {}
     public func usedInShortcut() {
         if case .held = machine.state { cancel() }
     }
-    /// The microphone went away or the time limit was reached.
-    public func interrupted() { handle(.stopRequested) }
+    /// Transcribes what was recorded before the recording ended by itself.
+    public func interrupted(_ reason: AudioRecorder.Interruption) {
+        let wasRecording = isActive
+        handle(.stopRequested)
+        if reason == .timeLimit, wasRecording { show("ครบ 5 นาทีแล้ว กำลังเขียนให้") }
+    }
 
     private func handle(_ event: DictationMachine.Event) {
         let wasActive = isActive
@@ -214,7 +233,7 @@ extension TextInserter: TextInserting {}
         notice = message
         onNotice?(message)
         noticeTimer = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(3))
+            try? await Task.sleep(for: .seconds(4))
             if !Task.isCancelled { self?.notice = nil }
         }
     }
