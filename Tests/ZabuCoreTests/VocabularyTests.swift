@@ -1,0 +1,80 @@
+import Testing
+@testable import ZabuCore
+
+@Suite struct VocabularyTests {
+    private let v = Vocabulary(user: [], builtIn: [
+        .init(term: "commit", aliases: ["คอมมิต", "คอมมิท"]),
+        .init(term: "test", aliases: ["เทส", "เทสต์"]),
+        .init(term: "webhook", aliases: ["เว็บ hook", "เว็บฮุก"]),
+        .init(term: "TypeScript", aliases: ["typescript", "type script"]),
+    ], disabledBuiltIn: [])
+
+    private func single(_ term: String, _ aliases: String...) -> Vocabulary {
+        Vocabulary(user: [], builtIn: [.init(term: term, aliases: aliases)], disabledBuiltIn: [])
+    }
+
+    @Test func replacesInsideUnspacedThai() {
+        #expect(v.apply(to: "ผ่านแล้วค่อยคอมมิตแต่ยังไม่ต้อง") == "ผ่านแล้วค่อย commit แต่ยังไม่ต้อง")
+    }
+    @Test func longestAliasWins() {
+        #expect(v.apply(to: "รันเทสต์ให้หมด") == "รัน test ให้หมด")
+    }
+    @Test func shortAliasBetweenThaiWords() {
+        #expect(v.apply(to: "รันเทสให้หมดก่อน") == "รัน test ให้หมดก่อน")
+    }
+    @Test func mixedScriptAlias() {
+        #expect(v.apply(to: "เพิ่มเว็บ hook endpoint") == "เพิ่ม webhook endpoint")
+    }
+    @Test func caseInsensitiveLatin() {
+        #expect(v.apply(to: "ใน Type Script นะ") == "ใน TypeScript นะ")
+    }
+    @Test func latinNeedsWordEdge() {
+        let vocabulary = single("TEST", "test")
+        #expect(vocabulary.apply(to: "the latest tests") == "the latest tests")
+        #expect(vocabulary.apply(to: "รัน test2 กับ test") == "รัน test2 กับ TEST")
+    }
+    @Test func rejectsWhenVowelFollows() {
+        #expect(single("leak", "ลีก").apply(to: "ลีกา") == "ลีกา")
+        #expect(single("column", "คอลัมน").apply(to: "คอลัมน์") == "คอลัมน์")
+    }
+    @Test func rejectsAfterLeadingVowel() {
+        #expect(single("X", "ทสอบระบบ").apply(to: "เทสอบระบบ") == "เทสอบระบบ")
+    }
+    @Test func shortAliasNeedsBoundary() {
+        #expect(single("GA", "การ").apply(to: "ธนาคารกับอาการป่วย") == "ธนาคารกับอาการป่วย")
+    }
+    @Test func userOverridesBuiltIn() {
+        let vocabulary = Vocabulary(
+            user: [.init(term: "Commit", aliases: ["คอมมิต"])],
+            builtIn: [.init(term: "commit", aliases: ["คอมมิต"])],
+            disabledBuiltIn: [])
+        #expect(vocabulary.apply(to: "คอมมิต") == "Commit")
+    }
+    @Test func disabledBuiltInIsSkipped() {
+        let vocabulary = Vocabulary(
+            user: [], builtIn: [.init(term: "commit", aliases: ["คอมมิต"])], disabledBuiltIn: ["commit"])
+        #expect(vocabulary.apply(to: "คอมมิต") == "คอมมิต")
+    }
+    @Test func emptyAndPlainTextUnchanged() {
+        #expect(v.apply(to: "") == "")
+        #expect(v.apply(to: "สวัสดีครับ  hello") == "สวัสดีครับ  hello")
+        #expect(single("x", "").apply(to: "abc") == "abc")
+    }
+    @Test func replacementIsNotReplacedAgain() {
+        let vocabulary = Vocabulary(
+            user: [.init(term: "beta", aliases: ["alpha"]), .init(term: "gamma", aliases: ["beta"])],
+            builtIn: [], disabledBuiltIn: [])
+        #expect(vocabulary.apply(to: "alpha beta") == "beta gamma")
+    }
+
+    @Test func bundledListIsValid() throws {
+        let entries = try DevVocabulary.load()
+        #expect((60...100).contains(entries.count))
+        #expect(Set(entries.map { $0.term.lowercased() }).count == entries.count)
+        let aliases = entries.flatMap(\.aliases).map { $0.lowercased() }
+        #expect(Set(aliases).count == aliases.count)
+        for banned in ["ล็อก", "พุธ", "ฟุต", "บาส", "สวิตช์", "skype"] {
+            #expect(!aliases.contains(banned), "\(banned) means something else")
+        }
+    }
+}
