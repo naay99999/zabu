@@ -45,7 +45,7 @@ import Testing
     @Test func settingsRoundTrip() throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         var s = UserSettings()
-        s.hotkey = .combo(keyCode: 49, carbonModifiers: 2048)
+        s.changeHotkey(to: .combo(keyCode: 49, carbonModifiers: 2048))
         s.mode = .fast
         s.disabledBuiltIn = ["cache"]
         s.learn(.init(heard: "skype", wanted: "Stripe"))
@@ -67,6 +67,39 @@ import Testing
         try Data(#"{"barPosition":{"x":"left"},"vocabulary":[{"term":"Stripe","aliases":["skype"]}]}"#.utf8).write(to: url)
         let s = SettingsStore(url: url).load()
         #expect(s.barPosition == .bottom && s.vocabulary.count == 1)
+    }
+    @Test func olderFileGetsTheAIDefaults() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(#"{"hotkey":{"fn":{}},"vocabulary":[{"term":"Stripe","aliases":["skype"]}]}"#.utf8).write(to: url)
+        let s = SettingsStore(url: url).load()
+        #expect(s.rewriteMode == .prompt && s.politeEnding == .none && s.keepsHistory && s.historyDays == 30)
+        // ⌥F5 needs the mic key to be Zabu's.
+        #expect(s.hotkey == .fn && s.aiHotkey == .aiDefault(besides: .fn))
+        #expect(UserSettings().aiHotkey == .optionMicKey)
+    }
+    @Test func unreadableAISettingsDoNotLoseTaughtWords() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(#"{"aiHotkey":7,"rewriteMode":"klingon","politeEnding":"x","vocabulary":[{"term":"Stripe","aliases":["skype"]}]}"#.utf8).write(to: url)
+        let s = SettingsStore(url: url).load()
+        #expect(s.aiHotkey == .optionMicKey && s.rewriteMode == .prompt && s.vocabulary.count == 1)
+    }
+    @Test func theAIKeyFollowsTheTalkKeyUntilItIsChosen() {
+        let space = Hotkey.combo(keyCode: 49, carbonModifiers: 2048 | 512), own = Hotkey.combo(keyCode: 97, carbonModifiers: 0)
+        var s = UserSettings()
+        s.changeHotkey(to: .fn)
+        #expect(s.hotkey == .fn && s.aiHotkey == space)
+        s.changeHotkey(to: .micKey)
+        #expect(s.aiHotkey == .optionMicKey)
+        s.aiHotkey = own
+        s.changeHotkey(to: .fn)
+        #expect(s.aiHotkey == own)
+        // The talk key wins when both would be the same.
+        s.changeHotkey(to: own)
+        #expect(s.hotkey == own && s.aiHotkey == space)
+        s.changeHotkey(to: space)
+        #expect(s.aiHotkey != space)
     }
     @Test func characterSwitchesAreSaved() throws {
         defer { try? FileManager.default.removeItem(at: folder) }

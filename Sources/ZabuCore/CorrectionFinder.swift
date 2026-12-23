@@ -1,6 +1,6 @@
 import Foundation
 
-public struct Correction: Sendable, Equatable {
+public struct Correction: Codable, Sendable, Equatable {
     public var heard: String
     public var wanted: String
 

@@ -14,15 +14,16 @@ import ZabuSpeech
 
 @MainActor public protocol TextInserting: AnyObject {
     func insert(_ text: String, targetPID: pid_t?) async -> PasteDecision
+    func focusIsSecure() -> Bool
 }
 
 extension AudioRecorder: Recording {}
 extension TextInserter: TextInserting {}
 
-/// Runs one dictation at a time: record, transcribe, clean up, insert.
+/// Runs one dictation at a time: record, transcribe, clean up, rewrite if the AI key was used, insert.
 @MainActor @Observable public final class DictationController {
     public enum Status: Equatable {
-        case needsSetup, loadingModel, loadFailed, ready, listening, transcribing
+        case needsSetup, loadingModel, loadFailed, ready, listening, transcribing, rewriting
         case notice(String)
     }
 
@@ -38,6 +39,10 @@ extension TextInserter: TextInserting {}
     private let frontmostPID: () -> pid_t?
     private let now: () -> TimeInterval
     private let liveInterval: Duration
+    private let rewriter: any TextRewriter
+    private let rewriterStatus: () -> RewriterStatus
+    private let rewriteLimit: (String) -> Duration
+    private let slowAfter: Duration
     private let devVocabulary = (try? DevVocabulary.load()) ?? []
 
     private var machine = DictationMachine()
@@ -45,12 +50,14 @@ extension TextInserter: TextInserting {}
     private var notice: String?
     /// About an earlier dictation, kept back until the current one is over.
     @ObservationIgnored private var lateNotice: String?
-    /// Kept in memory only.
+    /// The mode of the current run, when it was started with the AI key.
+    private var mode: RewriteMode?
+    private var isRewriting = false
+    private var isSlow = false
+    /// The text of the last dictation, as it was pasted. Kept in memory only.
     public private(set) var lastTranscript: String?
     /// What the user has said so far in this recording. Never stored, and never what gets inserted.
     public private(set) var liveText = LiveText()
-    /// What the vocabulary changed in `lastTranscript`.
-    public private(set) var lastReplacements: [Correction] = []
 
     /// Identifies the current run, so a cancelled run that finishes late is ignored.
     @ObservationIgnored private var run = 0
@@ -61,13 +68,19 @@ extension TextInserter: TextInserting {}
     /// Called when there starts or stops being something for Esc to cancel.
     @ObservationIgnored public var onActivityChange: ((Bool) -> Void)?
     @ObservationIgnored public var onNotice: ((String) -> Void)?
+    /// The AI key was pressed before its model was downloaded.
+    @ObservationIgnored public var onRewriterMissing: (() -> Void)?
+    /// Called for everything that was understood, except in password fields.
+    @ObservationIgnored public var onEntry: ((HistoryEntry) -> Void)?
 
     public init(
         engine: any TranscriptionEngine, recorder: any Recording, inserter: any TextInserting,
         settings: @escaping () -> UserSettings,
         frontmostPID: @escaping () -> pid_t? = { NSWorkspace.shared.frontmostApplication?.processIdentifier },
         now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
-        liveInterval: Duration = .milliseconds(500)
+        liveInterval: Duration = .milliseconds(500),
+        rewriter: any TextRewriter, rewriterStatus: @escaping () -> RewriterStatus,
+        rewriteLimit: @escaping (String) -> Duration = RewritePrompt.timeLimit, slowAfter: Duration = .seconds(5)
     ) {
         self.engine = engine
         self.recorder = recorder
@@ -76,15 +89,22 @@ extension TextInserter: TextInserting {}
         self.frontmostPID = frontmostPID
         self.now = now
         self.liveInterval = liveInterval
+        self.rewriter = rewriter
+        self.rewriterStatus = rewriterStatus
+        self.rewriteLimit = rewriteLimit
+        self.slowAfter = slowAfter
     }
 
     public var isActive: Bool { machine.state != .idle }
+
+    /// How the text will be rewritten. Nil for plain dictation.
+    public var activeMode: RewriteMode? { isActive ? mode : nil }
 
     public var status: Status {
         if let notice { return .notice(notice) }
         switch machine.state {
         case .held, .latched: return .listening
-        case .transcribing: return .transcribing
+        case .transcribing: return isRewriting ? .rewriting : .transcribing
         case .idle:
             switch model {
             case .notLoaded: return .needsSetup
@@ -101,7 +121,9 @@ extension TextInserter: TextInserting {}
         switch machine.state {
         case .held: return .listening(handsFree: false)
         case .latched: return .listening(handsFree: true)
-        case .transcribing: return .transcribing
+        case .transcribing:
+            if isRewriting, let mode { return .rewriting(mode, isSlow: isSlow) }
+            return .transcribing
         case .idle: return .idle
         }
     }
@@ -134,8 +156,27 @@ extension TextInserter: TextInserting {}
     }
 
     /// Pass the time the key moved: starting the microphone can delay the release by longer than a tap lasts.
-    public func press(at time: TimeInterval? = nil) { handle(.press(time ?? now())) }
-    public func release(at time: TimeInterval? = nil) { handle(.release(time ?? now())) }
+    public func press(_ purpose: Purpose = .dictate, at time: TimeInterval? = nil) {
+        if !isActive {
+            // Without the speech model there is something more basic to say.
+            if purpose == .rewrite, machine.isReady, rewriterStatus() == .missing {
+                show("ต้องดาวน์โหลดโมเดลเรียบเรียงก่อน")
+                onRewriterMissing?()
+                return
+            }
+            mode = purpose == .rewrite ? settings().rewriteMode : nil
+        }
+        let wasActive = isActive
+        handle(.press(time ?? now()))
+        // Loading takes over a second, about as long as saying something.
+        if purpose == .rewrite, isActive, !wasActive { Task { [rewriter] in try? await rewriter.prepare() } }
+    }
+
+    /// Only the key that started a recording can end it by being let go.
+    public func release(_ purpose: Purpose = .dictate, at time: TimeInterval? = nil) {
+        guard (purpose == .rewrite) == (mode != nil) else { return }
+        handle(.release(time ?? now()))
+    }
     public func cancel() { handle(.cancel) }
     /// The held key turned out to be part of a shortcut. A recording that was already finished is kept.
     public func usedInShortcut() {
@@ -159,6 +200,7 @@ extension TextInserter: TextInserting {}
         case .discardRecording: recorder.discard()
         case .cancelTranscription:
             run += 1
+            isRewriting = false
             work?.cancel()
             clearNotice()
         case .notifyBusy: show("กำลังถอดเสียงอยู่")
@@ -227,27 +269,87 @@ extension TextInserter: TextInserting {}
             return
         }
         let started = now()
+        let mode = mode
+        let isSecure = inserter.focusIsSecure()
         work = Task {
+            let text: String, replacements: [Correction]
             do {
                 let raw = try await engine.transcribe(samples)
                 guard run == self.run else { return }
-                let (text, replacements) = cleaned(raw)
-                guard !text.isEmpty else { return finish(run, notice: "ไม่ได้ยินเสียงพูด") }
-                lastTranscript = text
-                lastReplacements = replacements
-                // The next dictation may start while the clipboard is being restored.
-                finish(run)
-                logger.info("Transcribed \(Double(samples.count) / 16000, format: .fixed(precision: 1)) s of audio in \(self.now() - started, format: .fixed(precision: 3)) s")
-                if case .clipboardOnly = await inserter.insert(text, targetPID: target) {
-                    let message = "คัดลอกข้อความไว้แล้ว กด ⌘V เพื่อวาง"
-                    if isActive { lateNotice = message } else { show(message) }
-                }
+                (text, replacements) = cleaned(raw)
             } catch {
                 guard run == self.run else { return }
                 logger.error("Transcription failed: \(error)")
                 finish(run, notice: "ถอดเสียงไม่สำเร็จ ลองใหม่อีกครั้ง")
+                return
+            }
+            guard !text.isEmpty else { return finish(run, notice: "ไม่ได้ยินเสียงพูด") }
+            logger.info("Transcribed \(Double(samples.count) / 16000, format: .fixed(precision: 1)) s of audio in \(self.now() - started, format: .fixed(precision: 3)) s")
+
+            var result = Rewritten(text: text)
+            if let mode {
+                result = await rewritten(text, mode: mode, run: run)
+                guard run == self.run else {
+                    // The user stopped the rewriting, but what they said is still worth finding again.
+                    if !isSecure { onEntry?(HistoryEntry(transcript: text, replacements: replacements)) }
+                    return
+                }
+            }
+            lastTranscript = result.text
+            if !isSecure, !inserter.focusIsSecure() {
+                onEntry?(HistoryEntry(
+                    transcript: text, replacements: replacements, rewrite: result.isRewrite ? result.text : nil,
+                    mode: result.isRewrite ? mode : nil))
+            }
+            // The next dictation may start while the clipboard is being restored.
+            finish(run, notice: result.notice)
+            if case .clipboardOnly = await inserter.insert(result.text, targetPID: target) {
+                let message = ["คัดลอกข้อความไว้แล้ว กด ⌘V เพื่อวาง", result.notice].compactMap(\.self).joined(separator: "\n")
+                if isActive { lateNotice = message } else { show(message) }
             }
         }
+    }
+
+    private struct Rewritten {
+        var text: String
+        var isRewrite = false
+        var notice: String?
+    }
+
+    /// Never fails: whatever goes wrong, the user gets the words they said.
+    private func rewritten(_ text: String, mode: RewriteMode, run: Int) async -> Rewritten {
+        guard RewritePrompt.fits(text) else {
+            return Rewritten(text: text, notice: "ยาวเกินกว่าจะเรียบเรียงได้ทัน วางข้อความเดิมให้แล้ว")
+        }
+        let started = now()
+        isSlow = false
+        isRewriting = true
+        let slow = Task {
+            try? await Task.sleep(for: slowAfter)
+            if !Task.isCancelled, run == self.run { isSlow = true }
+        }
+        defer {
+            slow.cancel()
+            if run == self.run { isRewriting = false }
+        }
+        do {
+            try await rewriter.prepare()
+            let ending = settings().politeEnding
+            let writing = Task { [rewriter] in try await rewriter.rewrite(text, mode: mode, ending: ending) }
+            defer { writing.cancel() }
+            let answer = try await writing.value(within: rewriteLimit(text))
+            logger.info("Rewrote \(text.count) characters in \(self.now() - started, format: .fixed(precision: 3)) s")
+            switch RewriteCheck.judge(original: text, result: answer) {
+            case .good(let result): return Rewritten(text: result, isRewrite: true)
+            case .checkWords(let result, let words):
+                let notice = "ตรวจอีกครั้ง: " + words.prefix(4).joined(separator: ", ")
+                return Rewritten(text: result, isRewrite: true, notice: notice)
+            case .unusable: logger.error("The rewrite was not usable")
+            }
+        } catch {
+            logger.error("Rewriting failed: \(error)")
+        }
+        return Rewritten(text: text, notice: "เรียบเรียงไม่สำเร็จ วางข้อความเดิมให้แล้ว")
     }
 
     private func finish(_ run: Int, notice: String? = nil) {

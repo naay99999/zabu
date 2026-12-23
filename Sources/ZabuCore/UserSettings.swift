@@ -18,6 +18,12 @@ public struct UserSettings: Codable, Sendable, Equatable {
     public var movesWithVoice = true
     public var showsLiveText = true
     public var barPosition = BarPosition.bottom
+    public var aiHotkey: Hotkey = .optionMicKey
+    /// The last one used.
+    public var rewriteMode: RewriteMode = .prompt
+    public var politeEnding: PoliteEnding = .none
+    public var keepsHistory = true
+    public var historyDays = 30
 
     /// How many heard forms the user has taught, not counting the bundled list.
     public var learnedWordCount: Int { vocabulary.reduce(0) { $0 + $1.aliases.count } }
@@ -38,6 +44,19 @@ public struct UserSettings: Codable, Sendable, Equatable {
         showsLiveText = try c.decodeIfPresent(Bool.self, forKey: .showsLiveText) ?? showsLiveText
         // Not worth losing the taught words over.
         barPosition = (try? c.decodeIfPresent(BarPosition.self, forKey: .barPosition)) ?? barPosition
+        aiHotkey = (try? c.decodeIfPresent(Hotkey.self, forKey: .aiHotkey)) ?? .aiDefault(besides: hotkey)
+        if aiHotkey == .optionMicKey || aiHotkey == hotkey { aiHotkey = .aiDefault(besides: hotkey) }
+        rewriteMode = (try? c.decodeIfPresent(RewriteMode.self, forKey: .rewriteMode)) ?? rewriteMode
+        politeEnding = (try? c.decodeIfPresent(PoliteEnding.self, forKey: .politeEnding)) ?? politeEnding
+        keepsHistory = (try? c.decodeIfPresent(Bool.self, forKey: .keepsHistory)) ?? keepsHistory
+        historyDays = (try? c.decodeIfPresent(Int.self, forKey: .historyDays)) ?? historyDays
+    }
+
+    /// The AI key moves along as long as it is the default one, and never equals the talk key.
+    public mutating func changeHotkey(to new: Hotkey) {
+        let followed = aiHotkey == .aiDefault(besides: hotkey)
+        hotkey = new
+        if followed || aiHotkey == new || aiHotkey == .optionMicKey { aiHotkey = .aiDefault(besides: new) }
     }
 
     /// Remembers a correction made to text the vocabulary had already changed. The vocabulary sees the model's own words,

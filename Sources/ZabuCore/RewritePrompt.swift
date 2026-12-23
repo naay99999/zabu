@@ -25,10 +25,13 @@ public enum RewritePrompt {
         return messages
     }
 
-    /// Writing gets 15 seconds, and longer for long texts.
+    /// Writing gets 15 seconds, and up to a minute for long texts. An M4 needs about 25 ms per character.
     public static func timeLimit(for text: String) -> Duration {
-        .seconds(min(60, 15 + max(0, text.count - 600) / 100))
+        .seconds(min(60, 15 + max(0, text.count - 600) / 20))
     }
+
+    /// Whether the model can finish within a minute. Waiting that long for nothing would be worse than not trying.
+    public static func fits(_ text: String) -> Bool { text.count <= 2000 }
 
     /// Thai takes well under one token per character here, so a faithful rewrite never reaches this.
     public static func maxTokens(for text: String) -> Int {

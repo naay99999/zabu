@@ -31,6 +31,7 @@ public enum Shortcut {
     public static func name(of hotkey: Hotkey) -> String {
         switch hotkey {
         case .micKey: "ปุ่มไมค์ (F5)"
+        case .optionMicKey: "⌥F5"
         case .fn: "Fn / 🌐"
         case .combo(let keyCode, let modifiers):
             modifierKeys.filter { Int(modifiers) & $0.carbon != 0 }.map(\.name).joined() + keyName(Int(keyCode))
@@ -42,7 +43,7 @@ public enum Shortcut {
         switch hotkey {
         case .micKey: "F5"
         case .fn: "Fn"
-        case .combo: name(of: hotkey)
+        case .optionMicKey, .combo: name(of: hotkey)
         }
     }
 

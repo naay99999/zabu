@@ -37,6 +37,9 @@ import ZabuCore
         self.environment = environment
     }
 
+    /// Whether the cursor is in a password field.
+    public func focusIsSecure() -> Bool { environment.isSecureField() }
+
     /// Returns once the clipboard has been restored, or right away when the text was left on it.
     public func insert(_ text: String, targetPID: pid_t?) async -> PasteDecision {
         // Finish an earlier paste first, or its text would be saved as the user's clipboard.

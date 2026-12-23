@@ -46,7 +46,7 @@ public actor TyphoonRewriter: TextRewriter {
             input: LMInput(tokens: MLXArray(tokens[prefix.tokens.count...].map(Int32.init))), model: model.model,
             cache: prefix.cache.map { $0.copy() }, parameters: GenerateParameters(maxTokens: limit + 1, temperature: 0))
         // The iterator works one token ahead. Let that finish before the memory is used for something else.
-        defer { Stream().synchronize() }
+        defer { Stream.defaultStream.synchronize() }
 
         var endings = model.configuration.eosTokenIds
         if let end = model.tokenizer.eosTokenId { endings.insert(end) }

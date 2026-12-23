@@ -8,6 +8,7 @@ public enum Activity: Sendable, Equatable {
     case idle
     case listening(handsFree: Bool)
     case transcribing
+    case rewriting(RewriteMode, isSlow: Bool)
     case notice(String)
 }
 
@@ -20,30 +21,41 @@ public struct Presentation: Sendable, Equatable {
     public var live: LiveText?
     /// How to finish, when live text took the place of the message that said it.
     public var hint: String?
+    /// The mode of the AI key, while it is in use.
+    public var badge: String?
 
-    public init(pose: Pose, message: String, showsLevel: Bool, live: LiveText? = nil, hint: String? = nil) {
+    public init(
+        pose: Pose, message: String, showsLevel: Bool, live: LiveText? = nil, hint: String? = nil, badge: String? = nil
+    ) {
         self.pose = pose
         self.message = message
         self.showsLevel = showsLevel
         self.live = live
         self.hint = hint
+        self.badge = badge
     }
 
     /// Nil when nothing should be on screen. Notices always show, because they say what went wrong.
     public static func on(
-        _ activity: Activity, keyName: String, showsCharacter: Bool, live: LiveText = LiveText()
+        _ activity: Activity, keyName: String, showsCharacter: Bool, live: LiveText = LiveText(),
+        mode: RewriteMode? = nil
     ) -> Presentation? {
         switch activity {
         case .notice(let message): return Presentation(pose: .problem, message: message, showsLevel: false)
         case .idle: return nil
-        case .listening, .transcribing: guard showsCharacter else { return nil }
+        case .listening, .transcribing, .rewriting: guard showsCharacter else { return nil }
+        }
+        if case .rewriting(let mode, let isSlow) = activity {
+            return Presentation(
+                pose: .writing, message: "กำลังเรียบเรียง", showsLevel: false,
+                hint: isSlow ? "กด Esc เพื่อยกเลิก" : nil, badge: mode.name)
         }
         if case .listening(let handsFree) = activity {
             let message = handsFree ? "แตะ \(keyName) เมื่อพูดจบ" : "กำลังฟัง"
             return Presentation(
                 pose: .listening, message: message, showsLevel: true, live: live.isEmpty ? nil : live,
-                hint: handsFree && !live.isEmpty ? message : nil)
+                hint: handsFree && !live.isEmpty ? message : nil, badge: mode?.name)
         }
-        return Presentation(pose: .writing, message: "กำลังเขียน", showsLevel: false)
+        return Presentation(pose: .writing, message: "กำลังเขียน", showsLevel: false, badge: mode?.name)
     }
 }

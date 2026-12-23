@@ -27,6 +27,8 @@ import ZabuCore
     @Test func names() {
         #expect(Shortcut.name(of: .micKey) == "ปุ่มไมค์ (F5)")
         #expect(Shortcut.name(of: .fn) == "Fn / 🌐")
+        #expect(Shortcut.name(of: .optionMicKey) == "⌥F5" && Shortcut.shortName(of: .optionMicKey) == "⌥F5")
+        #expect(Shortcut.name(of: Hotkey.aiDefault(besides: .fn)) == "⌥⇧Space")
         #expect(Shortcut.name(of: .combo(keyCode: UInt32(kVK_Space), carbonModifiers: UInt32(controlKey | optionKey))) == "⌃⌥Space")
         #expect(Shortcut.name(of: .combo(keyCode: UInt32(kVK_F6), carbonModifiers: 0)) == "F6")
     }

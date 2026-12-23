@@ -7,23 +7,24 @@ public enum HotkeyError: Error {
     case accessibilityRequired
 }
 
-/// Reports press and release of the dictation key anywhere in the system.
+/// Reports press and release of the talk key and the AI key anywhere in the system.
 @MainActor public final class HotkeyCenter {
     /// Both pass when the key moved, on the clock of `ProcessInfo.systemUptime`.
-    public var onPress: ((TimeInterval) -> Void)?
-    public var onRelease: ((TimeInterval) -> Void)?
+    public var onPress: ((Purpose, TimeInterval) -> Void)?
+    public var onRelease: ((Purpose, TimeInterval) -> Void)?
     public var onEscape: (() -> Void)?
     /// Fn was held but used for a shortcut such as fn+arrow.
     public var onFnChord: (() -> Void)?
 
-    private enum ID: UInt32 { case dictation = 1, escape = 2 }
+    private enum ID: UInt32 { case dictation = 1, escape = 2, rewriting = 3 }
     private static let signature: OSType = 0x5A41_4255 // "ZABU"
 
-    private var current: Hotkey?
-    private var dictationRef: EventHotKeyRef?
+    private var current: [Purpose: Hotkey] = [:]
+    private var refs: [Purpose: EventHotKeyRef] = [:]
     private var escapeRef: EventHotKeyRef?
     private var handler: EventHandlerRef?
     private var fnMonitors: [Any] = []
+    private var fnPurpose: Purpose?
     private var fnIsDown = false
 
     public init() {
@@ -43,20 +44,23 @@ public enum HotkeyError: Error {
         }, events.count, &events, Unmanaged.passUnretained(self).toOpaque(), &handler)
     }
 
-    /// Switches to a new key. If that fails, the previous key keeps working.
-    public func register(_ hotkey: Hotkey) throws {
-        guard hotkey != current else { return }
+    /// Switches to a new key, or to none. If that fails, the previous key keeps working.
+    public func register(_ hotkey: Hotkey?, for purpose: Purpose) throws {
+        guard hotkey != current[purpose] else { return }
+        let id: ID = purpose == .dictate ? .dictation : .rewriting
         var newRef: EventHotKeyRef?
         switch hotkey {
-        case .micKey: newRef = try carbonHotkey(UInt32(kVK_F18), 0, .dictation)
-        case .combo(let keyCode, let modifiers): newRef = try carbonHotkey(keyCode, modifiers, .dictation)
+        case nil: break
+        case .micKey: newRef = try carbonHotkey(UInt32(kVK_F18), 0, id)
+        case .optionMicKey: newRef = try carbonHotkey(UInt32(kVK_F18), UInt32(optionKey), id)
+        case .combo(let keyCode, let modifiers): newRef = try carbonHotkey(keyCode, modifiers, id)
         case .fn: guard AXIsProcessTrusted() else { throw HotkeyError.accessibilityRequired }
         }
-        if let dictationRef { UnregisterEventHotKey(dictationRef) }
-        dictationRef = newRef
-        stopWatchingFn()
-        if hotkey == .fn { startWatchingFn() }
-        current = hotkey
+        if let old = refs[purpose] { UnregisterEventHotKey(old) }
+        refs[purpose] = newRef
+        if fnPurpose == purpose { stopWatchingFn() }
+        if hotkey == .fn { startWatchingFn(for: purpose) }
+        current[purpose] = hotkey
     }
 
     /// Esc is taken from other apps only while there is something to cancel.
@@ -79,13 +83,16 @@ public enum HotkeyError: Error {
 
     private func handle(_ id: UInt32, pressed: Bool, at time: TimeInterval) {
         switch ID(rawValue: id) {
-        case .dictation: pressed ? onPress?(time) : onRelease?(time)
+        case .dictation: pressed ? onPress?(.dictate, time) : onRelease?(.dictate, time)
+        case .rewriting: pressed ? onPress?(.rewrite, time) : onRelease?(.rewrite, time)
         case .escape: if pressed { onEscape?() }
         case nil: break
         }
     }
 
-    private func startWatchingFn() {
+    private func startWatchingFn(for purpose: Purpose) {
+        stopWatchingFn()
+        fnPurpose = purpose
         let mask: NSEvent.EventTypeMask = [.flagsChanged, .keyDown]
         if let global = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] event in
             MainActor.assumeIsolated { self?.handleFn(event) }
@@ -99,6 +106,7 @@ public enum HotkeyError: Error {
     private func stopWatchingFn() {
         fnMonitors.forEach(NSEvent.removeMonitor)
         fnMonitors = []
+        fnPurpose = nil
         fnIsDown = false
     }
 
@@ -110,17 +118,17 @@ public enum HotkeyError: Error {
             }
             return
         }
-        guard event.keyCode == UInt16(kVK_Function) else { return }
+        guard event.keyCode == UInt16(kVK_Function), let fnPurpose else { return }
         let isDown = event.modifierFlags.contains(.function)
         guard isDown != fnIsDown else { return }
         fnIsDown = isDown
-        isDown ? onPress?(event.timestamp) : onRelease?(event.timestamp)
+        isDown ? onPress?(fnPurpose, event.timestamp) : onRelease?(fnPurpose, event.timestamp)
     }
 
     isolated deinit {
         stopWatchingFn()
         setEscapeEnabled(false)
-        if let dictationRef { UnregisterEventHotKey(dictationRef) }
+        refs.values.forEach { UnregisterEventHotKey($0) }
         if let handler { RemoveEventHandler(handler) }
     }
 }

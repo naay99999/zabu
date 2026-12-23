@@ -87,23 +87,11 @@ public actor RewriterHost: TextRewriter {
             startCountdown()
         }
         loading = task
-        try await wait(for: task)
-    }
-
-    /// Returns when the load is done, the limit has passed or the caller was cancelled. The load itself goes on.
-    private func wait(for task: Task<Void, any Error>) async throws {
-        let (results, continuation) = AsyncStream.makeStream(of: Result<Void, any Error>.self)
-        let load = Task { continuation.yield(await task.result) }
-        let limit = Task { [loadLimit] in
-            try await Task.sleep(for: loadLimit)
-            continuation.yield(.failure(RewriteError.loadTimedOut))
+        do {
+            try await task.value(within: loadLimit)
+        } catch is TimeLimitExceeded {
+            throw RewriteError.loadTimedOut
         }
-        defer {
-            load.cancel()
-            limit.cancel()
-        }
-        for await result in results { return try result.get() }
-        throw CancellationError()
     }
 
     private func watchMemory() {

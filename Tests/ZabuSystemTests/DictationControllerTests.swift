@@ -54,32 +54,67 @@ private actor FakeEngine: TranscriptionEngine {
         if isSlow { await withCheckedContinuation { waiting = $0 } }
         return decision
     }
+    var secureAnswers: [Bool] = []
+    func focusIsSecure() -> Bool { secureAnswers.isEmpty ? false : secureAnswers.removeFirst() }
     var isSlow = false
     private var waiting: CheckedContinuation<Void, Never>?
     var isWaiting: Bool { waiting != nil }
     func finish() { isSlow = false; waiting?.resume(); waiting = nil }
 }
 
+/// Each rewrite waits until the test answers it.
+private actor FakeRewriter: TextRewriter {
+    struct Failure: Error {}
+    private(set) var prepares = 0
+    private(set) var asked: [String] = []
+    private(set) var modes: [RewriteMode] = []
+    private var waiting: [CheckedContinuation<String, any Error>] = []
+    private var prepareFails = false
+
+    func breakLoading() { prepareFails = true }
+    func prepare() async throws { prepares += 1; if prepareFails { throw Failure() } }
+    func rewrite(_ text: String, mode: RewriteMode, ending: PoliteEnding) async throws -> String {
+        asked.append(text)
+        modes.append(mode)
+        return try await withCheckedThrowingContinuation { waiting.append($0) }
+    }
+    func unload() async {}
+    func answer(_ result: Result<String, any Error>) async {
+        while waiting.isEmpty { await Task.yield() }
+        waiting.removeFirst().resume(with: result)
+    }
+}
+
 @Suite @MainActor struct DictationControllerTests {
+    private let rewriter = FakeRewriter()
     private let engine = FakeEngine()
     private let recorder = FakeRecorder()
     private let inserter = FakeInserter()
-    private final class World { var pid: pid_t? = 5; var time = 0.0; var settings = UserSettings() }
+    private final class World {
+        var pid: pid_t? = 5; var time = 0.0; var settings = UserSettings()
+        var rewriterStatus = RewriterStatus.ready
+        var entries: [HistoryEntry] = [], missing = 0
+    }
     private let world = World()
 
-    private func makeController(engine: FakeEngine? = nil) async -> DictationController {
+    private func makeController(
+        engine: FakeEngine? = nil, rewriteLimit: Duration = .seconds(60), slowAfter: Duration = .seconds(60)
+    ) async -> DictationController {
         let controller = DictationController(
             engine: engine ?? self.engine, recorder: recorder, inserter: inserter,
             settings: { [world] in world.settings }, frontmostPID: { [world] in world.pid }, now: { [world] in world.time },
-            liveInterval: .milliseconds(5))
+            liveInterval: .milliseconds(5), rewriter: rewriter, rewriterStatus: { [world] in world.rewriterStatus },
+            rewriteLimit: { _ in rewriteLimit }, slowAfter: slowAfter)
+        controller.onEntry = { [world] in world.entries.append($0) }
+        controller.onRewriterMissing = { [world] in world.missing += 1 }
         await controller.load()
         return controller
     }
 
-    private func hold(_ controller: DictationController) {
-        controller.press()
+    private func hold(_ controller: DictationController, _ purpose: Purpose = .dictate) {
+        controller.press(purpose)
         world.time += 1
-        controller.release()
+        controller.release(purpose)
     }
 
     @Test func fullFlow() async {
@@ -352,7 +387,8 @@ private actor FakeEngine: TranscriptionEngine {
     @Test func pressBeforeModelIsReady() async {
         let c = DictationController(
             engine: engine, recorder: recorder, inserter: inserter,
-            settings: { UserSettings() }, frontmostPID: { 5 }, now: { 0 })
+            settings: { UserSettings() }, frontmostPID: { 5 }, now: { 0 }, rewriter: rewriter,
+            rewriterStatus: { .ready })
         #expect(c.status == .needsSetup)
         c.press()
         #expect(recorder.starts == 0)
@@ -404,11 +440,229 @@ private actor FakeEngine: TranscriptionEngine {
         #expect(!c.isActive)
     }
 
-    @Test func remembersReplacementsOfTheLastTranscript() async {
+    // MARK: AI key
+
+    /// Speaks "เอ่อ แก้ คอมมิต" with the AI key and waits for the rewriter to be asked.
+    private func speakToAI(_ c: DictationController) async {
+        let asked = await rewriter.asked.count
+        hold(c, .rewrite)
+        await engine.answer(.success("เอ่อ แก้ คอมมิต"))
+        await wait { await rewriter.asked.count > asked }
+    }
+
+    @Test func aiKeyPastesTheRewrite() async {
+        world.settings.rewriteMode = .polite
+        let c = await makeController()
+        c.press(.rewrite)
+        #expect(c.activeMode == .polite && c.activity == .listening(handsFree: false))
+        c.cancel()
+        #expect(c.activeMode == nil)
+        await speakToAI(c)
+        #expect(c.activity == .rewriting(.polite, isSlow: false) && c.status == .rewriting && c.isActive)
+        #expect(await rewriter.asked == ["แก้ commit"])
+        #expect(await rewriter.modes == [.polite])
+        await rewriter.answer(.success("รบกวนแก้ commit ให้ถูก"))
+        await c.work?.value
+        #expect(inserter.inserted.map(\.text) == ["รบกวนแก้ commit ให้ถูก"])
+        #expect(c.lastTranscript == "รบกวนแก้ commit ให้ถูก")
+        #expect(c.status == .ready && c.activeMode == nil)
+    }
+
+    @Test func aiKeyLoadsTheModelWhileSpeaking() async {
+        let c = await makeController()
+        c.press(.rewrite)
+        await wait { await rewriter.prepares == 1 }
+        #expect(await rewriter.prepares == 1)
+        #expect(c.status == .listening)
+        c.cancel()
+    }
+
+    @Test func plainKeyNeverTouchesTheRewriter() async {
+        let c = await makeController()
+        hold(c)
+        await engine.answer(.success("แก้"))
+        await c.work?.value
+        #expect(await rewriter.prepares == 0)
+        #expect(await rewriter.asked.isEmpty)
+        #expect(inserter.inserted.map(\.text) == ["แก้"])
+    }
+
+    @Test(arguments: [Result<String, any Error>.failure(FakeEngine.Failure()), .success(" "), .success("<think>ก")])
+    func aFailedRewritePastesTheOriginal(answer: Result<String, any Error>) async {
+        let c = await makeController()
+        await speakToAI(c)
+        await rewriter.answer(answer)
+        await c.work?.value
+        #expect(inserter.inserted.map(\.text) == ["แก้ commit"])
+        #expect(c.status == .notice("เรียบเรียงไม่สำเร็จ วางข้อความเดิมให้แล้ว"))
+        #expect(world.entries.map(\.rewrite) == [nil])
+    }
+
+    @Test func aModelThatCannotLoadPastesTheOriginal() async {
+        await rewriter.breakLoading()
+        let c = await makeController()
+        hold(c, .rewrite)
+        await engine.answer(.success("แก้"))
+        await c.work?.value
+        #expect(inserter.inserted.map(\.text) == ["แก้"])
+        #expect(c.status == .notice("เรียบเรียงไม่สำเร็จ วางข้อความเดิมให้แล้ว"))
+    }
+
+    @Test func aSlowRewritePastesTheOriginal() async {
+        let c = await makeController(rewriteLimit: .milliseconds(30))
+        await speakToAI(c)
+        await c.work?.value
+        #expect(inserter.inserted.map(\.text) == ["แก้ commit"])
+        #expect(c.status == .notice("เรียบเรียงไม่สำเร็จ วางข้อความเดิมให้แล้ว"))
+        await rewriter.answer(.success("สายไปแล้ว"))
+        #expect(inserter.inserted.count == 1)
+    }
+
+    @Test func aTextTooLongToFinishInTimeIsPastedAtOnce() async {
+        let c = await makeController()
+        let long = String(repeating: "ก", count: 2500)
+        hold(c, .rewrite)
+        await engine.answer(.success(long))
+        await c.work?.value
+        #expect(await rewriter.asked.isEmpty)
+        #expect(inserter.inserted.map(\.text) == [long])
+        #expect(c.status == .notice("ยาวเกินกว่าจะเรียบเรียงได้ทัน วางข้อความเดิมให้แล้ว"))
+    }
+
+    @Test func suspiciousResultIsPastedWithANotice() async {
+        let c = await makeController()
+        await speakToAI(c)
+        await rewriter.answer(.success("แก้ commit 80"))
+        await c.work?.value
+        #expect(inserter.inserted.map(\.text) == ["แก้ commit 80"])
+        #expect(c.status == .notice("ตรวจอีกครั้ง: 80"))
+    }
+
+    @Test func bothNoticesAreShownWhenNothingCouldBePasted() async {
+        inserter.decision = .clipboardOnly(.appChanged)
+        let c = await makeController()
+        await speakToAI(c)
+        await rewriter.answer(.success("แก้ commit 80"))
+        await c.work?.value
+        #expect(c.status == .notice("คัดลอกข้อความไว้แล้ว กด ⌘V เพื่อวาง\nตรวจอีกครั้ง: 80"))
+    }
+
+    @Test func escWhileRewritingPastesNothingAndKeepsTheOriginal() async {
+        let c = await makeController()
+        await speakToAI(c)
+        let work = c.work
+        c.cancel()
+        #expect(c.activity == .idle)
+        await rewriter.answer(.success("แก้ commit"))
+        await work?.value
+        #expect(inserter.inserted.isEmpty)
+        #expect(world.entries.map(\.transcript) == ["แก้ commit"] && world.entries.first?.rewrite == nil)
+    }
+
+    @Test func dictatingRightAfterACancelledRewriteWorks() async {
+        let c = await makeController()
+        await speakToAI(c)
+        let old = c.work
+        c.cancel()
+        hold(c)
+        #expect(c.activity == .transcribing && c.activeMode == nil)
+        await rewriter.answer(.success("เก่า"))
+        await old?.value
+        await engine.answer(.success("ใหม่"))
+        await c.work?.value
+        #expect(inserter.inserted.map(\.text) == ["ใหม่"])
+    }
+
+    @Test func missingModelDoesNotRecord() async {
+        world.rewriterStatus = .missing
+        let c = await makeController()
+        hold(c, .rewrite)
+        #expect(recorder.starts == 0 && world.missing == 1 && !c.isActive)
+        #expect(c.status == .notice("ต้องดาวน์โหลดโมเดลเรียบเรียงก่อน"))
+        hold(c)
+        #expect(c.status == .transcribing)
+        await engine.answer(.success("ก"))
+        await c.work?.value
+    }
+
+    @Test func switchingAppsWhileRewritingKeepsTheTargetOfTheRelease() async {
+        let c = await makeController()
+        await speakToAI(c)
+        world.pid = 9
+        await rewriter.answer(.success("แก้ commit"))
+        await c.work?.value
+        #expect(inserter.inserted.map(\.pid) == [5])
+    }
+
+    @Test func purposeStaysWithTheKeyThatStarted() async {
+        let c = await makeController()
+        c.press(.rewrite)
+        world.time += 1
+        c.release(.dictate)
+        #expect(c.status == .listening)
+        c.release(.rewrite)
+        #expect(c.status == .transcribing)
+        c.cancel()
+
+        // Hands-free: either key ends it, and it stays a rewrite.
+        c.press(.rewrite)
+        c.release(.rewrite)
+        world.time += 5
+        c.press(.dictate)
+        #expect(c.status == .transcribing && c.activeMode == .prompt)
+        c.cancel()
+    }
+
+    @Test func saysHowToStopALongRewrite() async {
+        let c = await makeController(slowAfter: .milliseconds(20))
+        await speakToAI(c)
+        await wait { c.activity == .rewriting(.prompt, isSlow: true) }
+        #expect(c.activity == .rewriting(.prompt, isSlow: true))
+        await rewriter.answer(.success("แก้ commit"))
+        await c.work?.value
+        await speakToAI(c)
+        #expect(c.activity == .rewriting(.prompt, isSlow: false))
+        c.cancel()
+    }
+
+    // MARK: History
+
+    @Test func plainRunReportsAnEntry() async {
         let c = await makeController()
         hold(c)
         await engine.answer(.success("คอมมิต"))
         await c.work?.value
-        #expect(c.lastReplacements == [Correction(heard: "คอมมิต", wanted: "commit")])
+        #expect(world.entries.map(\.transcript) == ["commit"])
+        #expect(world.entries.first?.replacements == [Correction(heard: "คอมมิต", wanted: "commit")])
+        #expect(world.entries.first?.rewrite == nil && world.entries.first?.mode == nil)
+    }
+
+    @Test func aiRunReportsBothTexts() async {
+        let c = await makeController()
+        await speakToAI(c)
+        await rewriter.answer(.success("แก้ commit ให้ถูก"))
+        await c.work?.value
+        #expect(world.entries.map(\.transcript) == ["แก้ commit"])
+        #expect(world.entries.first?.rewrite == "แก้ commit ให้ถูก" && world.entries.first?.mode == .prompt)
+    }
+
+    @Test(arguments: [[true, false], [false, true]]) func nothingIsReportedFromAPasswordField(answers: [Bool]) async {
+        inserter.secureAnswers = answers
+        let c = await makeController()
+        hold(c)
+        await engine.answer(.success("ความลับ"))
+        await c.work?.value
+        #expect(world.entries.isEmpty)
+        #expect(inserter.inserted.count == 1)
+    }
+
+    @Test func cancelledTranscriptionReportsNothing() async {
+        let c = await makeController()
+        hold(c)
+        let work = c.work
+        c.cancel()
+        await engine.answer(.success("ก"))
+        await work?.value
+        #expect(world.entries.isEmpty)
     }
 }

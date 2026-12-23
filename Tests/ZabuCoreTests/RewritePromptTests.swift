@@ -26,7 +26,9 @@ import Testing
 
     @Test func longTextsGetMoreTime() {
         func limit(_ count: Int) -> Duration { RewritePrompt.timeLimit(for: String(repeating: "ก", count: count)) }
-        #expect(limit(10) == .seconds(15) && limit(600) == .seconds(15) && limit(1600) == .seconds(25) && limit(9000) == .seconds(60))
+        #expect(limit(10) == .seconds(15) && limit(600) == .seconds(15) && limit(1000) == .seconds(35) && limit(9000) == .seconds(60))
+        // About two minutes of speech is what fits.
+        #expect(RewritePrompt.fits(String(repeating: "ก", count: 2000)) && !RewritePrompt.fits(String(repeating: "ก", count: 2001)))
         #expect(RewritePrompt.maxTokens(for: "สั้น") == 100)
         #expect(RewritePrompt.maxTokens(for: String(repeating: "ก", count: 900)) == 900)
     }

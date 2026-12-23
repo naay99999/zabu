@@ -3,6 +3,24 @@ public enum RewriteMode: String, Codable, Sendable, CaseIterable {
     /// A clear instruction for an AI assistant.
     case prompt
     case polite, casual, formal
+
+    /// Did not reach the quality bar in `Tests/RewriteCases`.
+    public var isExperimental: Bool { !Self.passed.contains(self) }
+    private static let passed: Set<RewriteMode> = []
+
+    public var name: String {
+        switch self {
+        case .prompt: "คำสั่ง AI"
+        case .polite: "สุภาพ"
+        case .casual: "กันเอง"
+        case .formal: "ทางการ"
+        }
+    }
+}
+
+/// Whether the AI key can work at all.
+public enum RewriterStatus: Sendable, Equatable {
+    case missing, ready
 }
 
 /// The particle that ends sentences in the polite mode.
