@@ -41,6 +41,11 @@ import Testing
     @Test func thaiTermsNeedNoOtherSpelling() {
         #expect(ThaiSpelling.of("ซาบู").isEmpty)
     }
+    @Test func aWordThatNeedsContextIsNotListenedFor() {
+        let list = WordList.words(user: [.init(term: "branch", aliases: ["บ้าน", "บ๊าน"])], builtIn: [], disabledBuiltIn: [])
+        #expect(list[0].term == "branch")
+        #expect(list[0].spellings.contains("บ๊าน") && !list[0].spellings.contains("บ้าน"))
+    }
     @Test func ordinaryWordsAreMarked() {
         #expect(WordList.ordinary.contains { $0.term == "แคชเชียร์" })
         #expect(WordList.ordinary.allSatisfy { $0.isOrdinary })

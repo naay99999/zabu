@@ -45,3 +45,15 @@ The 6 wrong ones are places VISAI had already misheard (จ่ายบิล as
 Boosting adds 10–40 ms to the median.
 
 `absent.txt` holds product names that none of the recordings contain. The first 40 are the absent-words check.
+
+## Ordinary words taught as terms
+
+Somebody whose "branch" sounds like บ้าน can teach that. Such a word is only replaced where the talk is about code
+(`CodeContext.swift`), and the second model does not listen for it. Measured with `--teach`: บ้าน, บ๊าน and บาส as branch,
+พุธ as push, list of known words.
+
+| | Terms | Wrong | Worse |
+|---|---|---|---|
+| 10 real recordings, without → with | 35 → 35/44 | 0 → 0 | 0 → 0 |
+| Everyday sentences (135 clips) | 14 → 14/24 | 6 → 6 | 6 → 6 |
+| Everyday sentences, right text | 24 → 24/24 | 0 → 0 | 0 → 0 |

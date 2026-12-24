@@ -6,7 +6,7 @@ import ZabuSpeech
 
 let usage = """
     usage: zabu-eval <wavdir> --model DIR [--mode accurate|fast] [--raw] [--sentences FILE]
-           zabu-eval <wavdir> --model DIR --sentences FILE --boost LISTS [--perfect] [--units ne|gpu|cpu] [--texts]
+           zabu-eval <wavdir> --model DIR --sentences FILE --boost LISTS [--teach WORDS] [--perfect] [--units ne|gpu|cpu] [--texts]
            zabu-eval --rewrite CASES --model DIR --split tune|held|long [--mode prompt|polite|casual|formal]
            zabu-eval --rewrite CASES --model DIR --translator DIR --split tune|held|long --mode translate
                (both: [--examples FILE], results the user corrected)
@@ -46,6 +46,7 @@ let sentences = try option("--sentences").map {
     try String(contentsOfFile: $0, encoding: .utf8).split(separator: "\n").filter { !$0.allSatisfy(\.isWhitespace) }
 }
 let boostLists = option("--boost")
+let taught = try option("--teach").map { try JSONDecoder().decode([VocabularyEntry].self, from: Data(contentsOf: URL(filePath: $0))) } ?? []
 let units: MLComputeUnits = switch option("--units") {
 case "ne": .cpuAndNeuralEngine
 case "cpu": .cpuOnly
@@ -76,7 +77,7 @@ print("load \(try await clock.measure { try await engine.prepare() })")
 if let boostLists {
     guard let sentences else { fail(usage) }
     try await evaluateBoosting(
-        listsFile: boostLists, engine: engine, recordings: wavs.map { ($0.lastPathComponent, try readWav($0)) },
+        listsFile: boostLists, taught: taught, engine: engine, recordings: wavs.map { ($0.lastPathComponent, try readWav($0)) },
         sentences: sentences.map(String.init), units: units, isPerfect: isPerfect, showsTexts: showsTexts)
     exit(0)
 }

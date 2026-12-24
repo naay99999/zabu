@@ -29,15 +29,16 @@ private func distance(_ a: String, _ b: String) -> Int {
 /// Counts what boosting finds and what it writes wrongly, for every list of words in a JSON file: {"name": ["term"]}.
 /// "Worse" counts recordings whose text ends up further from the sentence, which also catches doubled words and lost
 /// letters. With `isPerfect` the first model is replaced by the sentence itself: whatever boosting changes then is a mistake.
+/// `taught` words only count for the boosted text, so harm they do shows up as "worse".
 /// Prints totals only, because recordings and lists are private; `showsTexts` prints the texts too.
 func evaluateBoosting(
-    listsFile: String, engine: VisaiEngine, recordings: [(name: String, samples: [Float])], sentences: [String],
+    listsFile: String, taught: [VocabularyEntry], engine: VisaiEngine, recordings: [(name: String, samples: [Float])], sentences: [String],
     units: MLComputeUnits, isPerfect: Bool, showsTexts: Bool
 ) async throws {
     let lists = try JSONDecoder().decode([String: [String]].self, from: Data(contentsOf: URL(filePath: listsFile)))
     let dev = try DevVocabulary.load()
-    let vocabulary = Vocabulary(user: [], builtIn: dev, disabledBuiltIn: [])
-    func finished(_ text: String) -> String { vocabulary.apply(to: FillerFilter.apply(to: text)) }
+    let untaught = Vocabulary(user: [], builtIn: dev, disabledBuiltIn: []), vocabulary = Vocabulary(user: taught, builtIn: dev, disabledBuiltIn: [])
+    func finished(_ text: String, with vocabulary: Vocabulary = untaught) -> String { vocabulary.apply(to: FillerFilter.apply(to: text)) }
     func latinWords(_ text: String) -> Set<String> { Set(text.lowercased().matches(of: /[a-z]+/).map { String($0.output) }) }
     func milliseconds(_ work: () async throws -> Transcript) async throws -> (Transcript, Double) {
         let start = ContinuousClock.now
@@ -51,7 +52,7 @@ func evaluateBoosting(
     for (name, terms) in lists.sorted(by: { $0.key < $1.key }) {
         let known = Set(dev.map(\.term)), wanted = Set(terms)
         let words = WordList.words(
-            user: terms.filter { !known.contains($0) }.map { VocabularyEntry(term: $0, aliases: []) },
+            user: taught + terms.filter { !known.contains($0) }.map { VocabularyEntry(term: $0, aliases: []) },
             builtIn: dev, disabledBuiltIn: known.subtracting(wanted))
         let boosted = BoostingEngine(base: base, model: EdgeModel(units: units))
         await boosted.setWords(words)
@@ -75,7 +76,7 @@ func evaluateBoosting(
             boostedTimes.append(best.boosted)
             added.append(best.boosted - best.plain)
 
-            let text = finished(result.text)
+            let text = finished(result.text, with: vocabulary)
             let flat = text.lowercased().filter { !$0.isWhitespace }
             let missing = expected[i].filter { !flat.contains($0) }
             let allowed = Set(expected[i]).union(latinWords(finished(plain.text)))

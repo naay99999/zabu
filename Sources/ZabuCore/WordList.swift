@@ -44,7 +44,11 @@ public enum WordList {
     ) -> [ListenedWord] {
         var words: [ListenedWord] = []
         var positions: [String: Int] = [:]
-        for entry in user.reversed() + builtIn.filter({ !disabledBuiltIn.contains($0.term) }) {
+        // Searching for the sound of บ้าน would find every real one.
+        let taught = user.reversed().map { entry in
+            VocabularyEntry(term: entry.term, aliases: entry.aliases.filter { CodeContext.scope(heard: $0, term: entry.term) != .aboutCode })
+        }
+        for entry in taught + builtIn.filter({ !disabledBuiltIn.contains($0.term) }) {
             let term = entry.term.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !term.isEmpty else { continue }
             let aliases = entry.aliases.filter { !$0.allSatisfy(\.isWhitespace) }
