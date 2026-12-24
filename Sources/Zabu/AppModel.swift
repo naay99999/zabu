@@ -347,8 +347,8 @@ import ZabuSystem
     /// For release checks: rewrites one made-up sentence with the files and shaders this copy of the app would use.
     func selfTestRewriting() async -> Bool {
         let started = ContinuousClock.now
-        let result = try? await rewriter.rewrite("ช่วยแก้ เอ่อ file login หน่อย", mode: .prompt, ending: .none)
-        let isGood = result?.contains("login") == true
+        let result = try? await rewriter.rewrite(RewriteRequest(text: "ช่วยแก้ เอ่อ file login หน่อย", mode: .prompt))
+        let isGood = result?.text.contains("login") == true
         print(isGood ? "ok" : "failed", ContinuousClock.now - started)
         return isGood
     }

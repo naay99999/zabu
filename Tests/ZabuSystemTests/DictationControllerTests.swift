@@ -75,11 +75,17 @@ private actor FakeRewriter: TextRewriter {
     private var prepareFails = false
 
     func breakLoading() { prepareFails = true }
-    func prepare() async throws { prepares += 1; if prepareFails { throw Failure() } }
-    func rewrite(_ text: String, mode: RewriteMode, ending: PoliteEnding) async throws -> String {
-        asked.append(text)
-        modes.append(mode)
-        return try await withCheckedThrowingContinuation { waiting.append($0) }
+    private(set) var prepared: [RewriteMode] = []
+    private(set) var requests: [RewriteRequest] = []
+    func prepare(for mode: RewriteMode) async throws { prepares += 1; prepared.append(mode); if prepareFails { throw Failure() } }
+    private(set) var keepsCorrection = false
+    func keepCorrections() { keepsCorrection = true }
+    func rewrite(_ request: RewriteRequest) async throws -> RewriteOutput {
+        requests.append(request)
+        asked.append(request.text)
+        modes.append(request.mode)
+        let text = try await withCheckedThrowingContinuation { waiting.append($0) }
+        return RewriteOutput(text: text, mayKeepCorrection: keepsCorrection)
     }
     func unload() async {}
     func answer(_ result: Result<String, any Error>) async {

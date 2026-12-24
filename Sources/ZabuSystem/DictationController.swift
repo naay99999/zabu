@@ -168,7 +168,7 @@ extension TextInserter: TextInserting {}
         let wasActive = isActive
         handle(.press(time ?? now()))
         // Loading takes over a second, about as long as saying something.
-        if purpose == .rewrite, isActive, !wasActive { Task { [rewriter] in try? await rewriter.prepare() } }
+        if purpose == .rewrite, isActive, !wasActive { Task { [rewriter, mode] in if let mode { try? await rewriter.prepare(for: mode) } } }
     }
 
     /// Only the key that started a recording can end it by being let go.
@@ -332,13 +332,13 @@ extension TextInserter: TextInserting {}
             if run == self.run { isRewriting = false }
         }
         do {
-            try await rewriter.prepare()
-            let ending = settings().politeEnding
-            let writing = Task { [rewriter] in try await rewriter.rewrite(text, mode: mode, ending: ending) }
+            try await rewriter.prepare(for: mode)
+            let request = RewriteRequest(text: text, mode: mode, ending: settings().politeEnding)
+            let writing = Task { [rewriter] in try await rewriter.rewrite(request) }
             defer { writing.cancel() }
             let answer = try await writing.value(within: rewriteLimit(text, mode))
             logger.info("Rewrote \(text.count) characters in \(self.now() - started, format: .fixed(precision: 3)) s")
-            switch RewriteCheck.judge(original: text, result: answer, mode: mode) {
+            switch RewriteCheck.judge(original: text, result: answer.text, mode: mode) {
             case .good(let result): return Rewritten(text: result, isRewrite: true)
             case .checkWords(let result, let words):
                 let notice = "ตรวจอีกครั้ง: " + words.prefix(4).joined(separator: ", ")

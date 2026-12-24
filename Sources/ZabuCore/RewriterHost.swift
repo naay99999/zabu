@@ -27,21 +27,21 @@ public actor RewriterHost: TextRewriter {
 
     deinit { pressure?.cancel() }
 
-    public func prepare() async throws {
+    public func prepare(for mode: RewriteMode) async throws {
         countdown?.cancel()
         defer { startCountdown() }
-        try await load()
+        try await load(for: mode)
     }
 
-    public func rewrite(_ text: String, mode: RewriteMode, ending: PoliteEnding) async throws -> String {
+    public func rewrite(_ request: RewriteRequest) async throws -> RewriteOutput {
         countdown?.cancel()
         writing += 1
         defer {
             writing -= 1
             startCountdown()
         }
-        try await load()
-        return try await rewriter.rewrite(text, mode: mode, ending: ending)
+        try await load(for: request.mode)
+        return try await rewriter.rewrite(request)
     }
 
     /// Waits for work in progress first.
@@ -76,13 +76,13 @@ public actor RewriterHost: TextRewriter {
         }
     }
 
-    private func load() async throws {
+    private func load(for mode: RewriteMode) async throws {
         watchMemory()
         await unloading?.value
         if isLoaded { return }
         let task = loading ?? Task {
             defer { loading = nil }
-            try await rewriter.prepare()
+            try await rewriter.prepare(for: mode)
             isLoaded = true
             startCountdown()
         }

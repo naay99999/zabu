@@ -17,13 +17,13 @@ extension ModelTests {
     @Suite(.enabled(if: canRun)) struct TyphoonRewriterTests {
         @Test func rewritesReusesThePromptAndGivesMemoryBack() async throws {
             let rewriter = TyphoonRewriter(modelDirectory: model)
-            try await rewriter.prepare()
+            try await rewriter.prepare(for: .prompt)
             let clock = ContinuousClock()
             var results: [String] = []
             var times: [Duration] = []
             for _ in 0..<2 {
                 times.append(try await clock.measure {
-                    results.append(try await rewriter.rewrite("ช่วยแก้ เอ่อ file login หน่อย", mode: .prompt, ending: .none))
+                    results.append(try await rewriter.rewrite(RewriteRequest(text: "ช่วยแก้ เอ่อ file login หน่อย", mode: .prompt)).text)
                 })
             }
             #expect(results[0].contains("login") && !results[0].contains("เอ่อ") && !results[0].contains("<"))
@@ -36,9 +36,9 @@ extension ModelTests {
 
         @Test func stopsWhenCancelled() async throws {
             let rewriter = TyphoonRewriter(modelDirectory: model)
-            _ = try await rewriter.rewrite("แก้โค้ด", mode: .prompt, ending: .none)
+            _ = try await rewriter.rewrite(RewriteRequest(text: "แก้โค้ด", mode: .prompt))
             let long = String(repeating: "ช่วยแก้หน้า login แล้วเพิ่มปุ่ม logout ด้วยนะ ", count: 30)
-            let task = Task { try await rewriter.rewrite(long, mode: .prompt, ending: .none) }
+            let task = Task { try await rewriter.rewrite(RewriteRequest(text: long, mode: .prompt)) }
             try await Task.sleep(for: .milliseconds(300))
             let clock = ContinuousClock()
             let stop = await clock.measure {
@@ -47,7 +47,7 @@ extension ModelTests {
             }
             #expect(stop < .seconds(3))
             await #expect(throws: CancellationError.self) { try await task.value }
-            #expect(try await rewriter.rewrite("แก้โค้ด", mode: .prompt, ending: .none).isEmpty == false)
+            #expect(try await rewriter.rewrite(RewriteRequest(text: "แก้โค้ด", mode: .prompt)).text.isEmpty == false)
             await rewriter.unload()
         }
     }

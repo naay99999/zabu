@@ -17,24 +17,28 @@ private struct Case: Decodable {
 }
 
 /// Rewrites the made-up cases in every mode and reports what the automatic checks find.
-func evaluateRewriting(casesFile: String, model: String, split: String, modes: [RewriteMode]) async throws {
+func evaluateRewriting(casesFile: String, model: String, translator: String?, split: String, modes: [RewriteMode]) async throws {
     let cases = try JSONDecoder().decode([Case].self, from: Data(contentsOf: URL(filePath: casesFile))).filter { $0.split == split }
-    let rewriter = TyphoonRewriter(modelDirectory: URL(filePath: model))
+    let rewriter = RewriterPair(
+        rewriter: RewriterHost(TyphoonRewriter(modelDirectory: URL(filePath: model))),
+        translator: RewriterHost(ChindaTranslator(modelDirectory: URL(filePath: translator ?? model))), canRewrite: { true })
     let clock = ContinuousClock()
-    print("load \(try await clock.measure { try await rewriter.prepare() })")
-
     var summary: [String] = []
     for mode in modes {
         print("\n## \(mode.rawValue)")
-        var times: [Double] = [], flagged = 0, unusable = 0, noticed = 0
+        print("load \(try await clock.measure { try await rewriter.prepare(for: mode) })")
+        var times: [Double] = [], detours: [Double] = [], flagged = 0, unusable = 0, noticed = 0
         // The first text also reads the examples, which later ones reuse.
-        _ = try await rewriter.rewrite("ทดสอบ", mode: mode, ending: .khrap)
+        _ = try await rewriter.rewrite(RewriteRequest(text: "ทดสอบ", mode: mode, ending: .khrap))
         for test in cases {
             var result = ""
+            // The next text would not wait for this switch either.
+            try await rewriter.prepare(for: mode)
             let time = try await clock.measure {
-                do { result = try await rewriter.rewrite(test.text, mode: mode, ending: .khrap) } catch RewriteError.tooLong {}
+                do { result = try await rewriter.rewrite(RewriteRequest(text: test.text, mode: mode, ending: .khrap)).text } catch RewriteError.tooLong {}
             }
-            if test.text.count <= 100 || split == "long" { times.append(time / .seconds(1)) }
+            if mode == .translate, SpokenCorrection.isIn(test.text) { detours.append(time / .seconds(1)) }
+            else if test.text.count <= 100 || split == "long" { times.append(time / .seconds(1)) }
             var notes = test.problems(in: result)
             if !notes.isEmpty { flagged += 1 }
             switch RewriteCheck.judge(original: test.text, result: result, mode: mode) {
@@ -48,7 +52,8 @@ func evaluateRewriting(casesFile: String, model: String, split: String, modes: [
         }
         times.sort()
         summary.append("\(mode.rawValue): flagged \(flagged)/\(cases.count), unusable \(unusable), notices \(noticed), "
-            + String(format: "median %.2fs max %.2fs", times[times.count / 2], times.last!))
+            + String(format: "median %.2fs max %.2fs", times[times.count / 2], times.last!)
+            + (detours.isEmpty ? "" : String(format: ", %d through both models: median %.2fs max %.2fs", detours.count, detours.sorted()[detours.count / 2], detours.max()!)))
     }
     print("\n" + summary.joined(separator: "\n"))
 }

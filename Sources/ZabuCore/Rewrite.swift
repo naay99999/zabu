@@ -95,8 +95,8 @@ public struct RewriteOutput: Sendable, Equatable {
 
 public protocol TextRewriter: Sendable {
     /// Loads the model, so that the first rewrite does not wait for it.
-    func prepare() async throws
-    func rewrite(_ text: String, mode: RewriteMode, ending: PoliteEnding) async throws -> String
+    func prepare(for mode: RewriteMode) async throws
+    func rewrite(_ request: RewriteRequest) async throws -> RewriteOutput
     /// Gives the memory back. The next call loads the model again.
     func unload() async
 }

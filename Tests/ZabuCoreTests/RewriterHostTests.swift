@@ -14,16 +14,16 @@ private final class FakeRewriter: TextRewriter {
     func set(_ change: (inout State) -> Void) { state.withLock { change(&$0) } }
     subscript<T: Sendable>(_ path: KeyPath<State, T> & Sendable) -> T { state.withLock { $0[keyPath: path] } }
 
-    func prepare() async throws {
+    func prepare(for mode: RewriteMode) async throws {
         set { $0.loads += 1 }
         while self[\.isLoadBlocked] { await Task.yield() }
         if self[\.failsToLoad] { throw Failure() }
     }
-    func rewrite(_ text: String, mode: RewriteMode, ending: PoliteEnding) async throws -> String {
+    func rewrite(_ request: RewriteRequest) async throws -> RewriteOutput {
         set { $0.rewrites += 1; $0.writing += 1 }
         defer { set { $0.writing -= 1 } }
         while self[\.isWriteBlocked] { try Task.checkCancellation(); await Task.yield() }
-        return "✓" + text
+        return RewriteOutput(text: "✓" + request.text)
     }
     func unload() async { set { $0.unloads += 1; if $0.writing > 0 { $0.unloadedWhileWriting = true } } }
 }
@@ -34,7 +34,7 @@ private final class FakeRewriter: TextRewriter {
         RewriterHost(fake, idleTime: idle, loadLimit: limit)
     }
     private func rewrite(_ host: RewriterHost) async throws -> String {
-        try await host.rewrite("ก", mode: .prompt, ending: .none)
+        try await host.rewrite(RewriteRequest(text: "ก", mode: .prompt)).text
     }
     private func wait(_ what: Comment, until condition: () -> Bool) async throws {
         for _ in 0..<400 {
@@ -47,7 +47,7 @@ private final class FakeRewriter: TextRewriter {
     @Test func parallelPreparesLoadOnce() async throws {
         let host = host()
         fake.set { $0.isLoadBlocked = true }
-        async let first: Void = host.prepare()
+        async let first: Void = host.prepare(for: .prompt)
         async let second = rewrite(host)
         try await wait("never loaded") { fake[\.loads] == 1 }
         fake.set { $0.isLoadBlocked = false }
@@ -58,7 +58,7 @@ private final class FakeRewriter: TextRewriter {
 
     @Test func unloadsAfterIdleTimeAndLoadsAgain() async throws {
         let host = host(idle: .milliseconds(30))
-        try await host.prepare()
+        try await host.prepare(for: .prompt)
         try await wait("never unloaded") { fake[\.unloads] == 1 }
         #expect(try await rewrite(host) == "✓ก")
         #expect(fake[\.loads] == 2)
@@ -92,7 +92,7 @@ private final class FakeRewriter: TextRewriter {
         let host = host()
         await host.releaseIfIdle()
         #expect(fake[\.unloads] == 0)
-        try await host.prepare()
+        try await host.prepare(for: .prompt)
         await host.releaseIfIdle()
         #expect(fake[\.unloads] == 1)
     }
@@ -100,7 +100,7 @@ private final class FakeRewriter: TextRewriter {
     @Test func failedLoadCanBeRetried() async throws {
         let host = host()
         fake.set { $0.failsToLoad = true }
-        await #expect(throws: FakeRewriter.Failure.self) { try await host.prepare() }
+        await #expect(throws: FakeRewriter.Failure.self) { try await host.prepare(for: .prompt) }
         fake.set { $0.failsToLoad = false }
         #expect(try await rewrite(host) == "✓ก")
     }
@@ -108,7 +108,7 @@ private final class FakeRewriter: TextRewriter {
     @Test func slowLoadThrowsButIsKeptForTheNextTime() async throws {
         let host = host(limit: .milliseconds(30))
         fake.set { $0.isLoadBlocked = true }
-        await #expect(throws: RewriteError.loadTimedOut) { try await host.prepare() }
+        await #expect(throws: RewriteError.loadTimedOut) { try await host.prepare(for: .prompt) }
         fake.set { $0.isLoadBlocked = false }
         #expect(try await rewrite(host) == "✓ก")
         #expect(fake[\.loads] == 1)
