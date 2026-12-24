@@ -33,4 +33,9 @@ import TestSupport
             }
         }
     }
+
+    @Test func textsById() {
+        let decoder = SentencePieceDecoder(pieces: [("<unk>", 2), ("▁co", 1), ("<s>", 3), ("<0x41>", 6), ("mmit", 1)])
+        #expect(decoder.texts == ["", " co", "", "", "mmit"])
+    }
 }

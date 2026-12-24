@@ -33,6 +33,14 @@ public struct SentencePieceDecoder: Sendable {
         self.init(pieces: pieces)
     }
 
+    /// The text of every piece by id, empty for pieces that are not text.
+    public var texts: [String] {
+        pieces.map { piece in
+            guard case .text(let text) = piece, !(text.hasPrefix("<") && text.hasSuffix(">")) else { return "" }
+            return text.replacing("▁", with: " ")
+        }
+    }
+
     public func decode(_ ids: [Int]) -> String {
         var bytes: [UInt8] = []
         for id in ids where pieces.indices.contains(id) {

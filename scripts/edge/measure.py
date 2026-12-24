@@ -2,6 +2,7 @@
 
   measure.py frames  --nemo M --model MLMODELC WAVDIR CACHE.npz         CTC output of every recording
   measure.py tune    --reference DIR --tokenizer T --bounds B --cache C --visai TXT   grid search on the made-up speech
+  measure.py golden  (same, plus --setting and --out FILE)              reference results for the Swift tests
   measure.py check   (same, plus --sentences FILE)                      totals for one setting on real recordings
 
 `--reference` is the `boosting` folder of github.com/warit-s/typhoon-asr-edge (Apache 2.0), whose search is used here.
@@ -55,7 +56,8 @@ def is_latin(c): return c.isascii() and c.isalnum()
 def can_cut(text, i):
     """Never inside an English word, before a mark that belongs to the previous letter, or after a leading vowel."""
     if i <= 0 or i >= len(text): return True
-    return not (is_latin(text[i-1]) and is_latin(text[i])) and text[i] not in FOLLOW and text[i-1] not in LEAD
+    return not (is_latin(text[i-1]) and is_latin(text[i])) and text[i] not in FOLLOW and text[i-1] not in LEAD \
+        and not re.match("[ก-ฮ]{1,2}[ิุ]?์", text[i:])
 
 
 def candidates(finds, heard, text, spellings, bounds):
@@ -180,6 +182,8 @@ def score(w, texts, options, expected, setting):
 
 def run(a):
     w, logp, texts, bounds = prepare(a)
+    if a.command == "golden":
+        for n in texts: logp[n].astype("<f4").tofile(f"{os.path.dirname(a.out)}/{n}.frames.f32")
     w.said = {n: w.heard(logp[n]) for n in texts}
     if a.sentences:
         expected = {n: re.findall("[a-z]+", s.lower()) for n, s in zip(sorted(texts), [l for l in open(a.sentences) if l.strip()])}
@@ -196,7 +200,16 @@ def run(a):
     print(f"{len(texts)} recordings, {total} terms, searches {time.time() - t:.0f} s, taught {len(taught)}")
     before = sum(x in re.sub(r"\s", "", w.rewrite(texts[n]).lower()) for n in texts for x in expected[n])
     print(f"without boosting {before}/{total}")
-    if a.command == "tune":
+    if a.command == "golden":
+        # What the Swift tests compare with: every find and the resulting text. Holds what was said, so it stays in local/.
+        setting = tuple(map(float, a.setting.split(",")))
+        out = {"words": {t: w.spell[t] for t in lists["full150"]}, "taught": taught, "clips": {}}
+        for n in texts:
+            finds = w.find(logp[n], lists["full150"] + w.ordinary)
+            out["clips"][n] = {"base": texts[n], "heard": "".join(c for c, _ in w.said[n]), "finds": finds,
+                               "text": place(found["full150"][n], texts[n], *setting)[0]}
+        json.dump(out, open(a.out, "w"), ensure_ascii=False)
+    elif a.command == "tune":
         rows = []
         for s in itertools.product((-3, -2.5, -2, -1.75, -1.5, -1.25, -1, -0.75), (-13, -11, -9, -7), (0, 1, 2, 3, 4, 6), (0, 0.1, 0.25, 0.5)):
             r = {k: score(w, texts, found[k], expected, s)[:2] for k in lists}
@@ -215,8 +228,8 @@ def run(a):
 
 
 if __name__ == "__main__":
-    p = argparse.ArgumentParser(); p.add_argument("command", choices=("frames", "tune", "check"))
+    p = argparse.ArgumentParser(); p.add_argument("command", choices=("frames", "tune", "check", "golden"))
     p.add_argument("wavs", nargs="?")
-    for o in ("nemo", "model", "cache", "reference", "tokenizer", "bounds", "visai", "sentences", "setting"): p.add_argument("--" + o)
+    for o in ("nemo", "model", "cache", "reference", "tokenizer", "bounds", "visai", "sentences", "setting", "out"): p.add_argument("--" + o)
     p.add_argument("--texts", action="store_true"); a = p.parse_args()
     frames(a) if a.command == "frames" else run(a)

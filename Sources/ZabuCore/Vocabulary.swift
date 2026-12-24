@@ -26,7 +26,7 @@ public struct Vocabulary: Sendable {
     private static let shortAliasLength = 5
 
     /// Ordinary words that start or end like a bundled alias.
-    private static let protectedWords = [
+    static let protectedWords = [
         "สเตตเมนต์", "สเตตเมนท์", "สเตทเมนต์", "สเตทเมนท์", "แพ็กเกจจิ้ง", "แพ็กเกจจิง", "แพ็คเกจจิ้ง", "แพ็คเกจจิง",
         "คอมมิตตี", "คอมมิตตี้", "คอมมิทตี", "คอมมิทตี้", "คอมมิตเมนต์", "คอมมิตเมนท์", "คอมมิทเมนต์", "คอมมิทเมนท์",
         "พรอมต์เพย์", "พรอมท์เพย์", "แคชแบ็ก", "แคชแบ็ค", "แคชเชียร์", "แคชเมียร์", "คลาสสิก", "คลาสสิค", "คลาสเมต",
@@ -124,7 +124,7 @@ public struct Vocabulary: Sendable {
         text.unicodeScalars.map { ("A"..."Z").contains($0) ? Unicode.Scalar($0.value + 32)! : $0 }
     }
 
-    private static func needsSpace(_ left: Unicode.Scalar, _ right: Unicode.Scalar) -> Bool {
+    static func needsSpace(_ left: Unicode.Scalar, _ right: Unicode.Scalar) -> Bool {
         (ThaiText.isThai(left) && ThaiText.isLatinWord(right)) || (ThaiText.isLatinWord(left) && ThaiText.isThai(right))
     }
 }
