@@ -20,17 +20,18 @@ struct MenuContent: View {
         }
         if model.settingsNotSaved { Text(SettingsProblem.text) }
         if model.historyNotSaved { Text("บันทึกประวัติไม่สำเร็จ ตรวจพื้นที่ว่างในเครื่อง") }
+        if model.historyIsSetAside { Text("อ่านประวัติเดิมไม่ได้ ดูในหน้าตั้งค่า แท็บประวัติ") }
         if !model.isSetUp {
             Button("ตั้งค่าให้เสร็จ…") { windows.show(.onboarding) }
         }
         Divider()
-        if let text = model.controller.lastTranscript {
+        if let text = model.lastEntry?.text {
             Text(text.count > 40 ? text.prefix(40) + "…" : text)
             Button("คัดลอกข้อความล่าสุด") {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(text, forType: .string)
             }
-            if !model.settings.keepsHistory, model.lastEntry != nil {
+            if !model.settings.keepsHistory {
                 Button("แก้ข้อความล่าสุด…") { windows.show(.correction) }
             }
             Divider()

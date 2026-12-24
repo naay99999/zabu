@@ -18,16 +18,16 @@ import Testing
 
     @Test func savesNewestFirst() throws {
         defer { cleanUp() }
-        #expect(store.load(days: 30).isEmpty)
+        #expect(store.load(days: 30).entries.isEmpty)
         let entries = [entry("เก่า", daysAgo: 2), entry("ใหม่", rewrite: "ใหม่กว่า"), entry("กลาง", daysAgo: 1)]
         try store.save(entries)
-        #expect(store.load(days: 30) == [entries[1], entries[2], entries[0]])
+        #expect(store.load(days: 30).entries == [entries[1], entries[2], entries[0]])
     }
 
     @Test func dropsEntriesOlderThanTheLimitFromDiskToo() throws {
         defer { cleanUp() }
         try store.save([entry("ลืมได้แล้ว", daysAgo: 31), entry("ยังอยู่", daysAgo: 29)])
-        #expect(store.load(days: 30).map(\.transcript) == ["ยังอยู่"])
+        #expect(store.load(days: 30).entries.map(\.transcript) == ["ยังอยู่"])
         let left = try String(contentsOf: url, encoding: .utf8)
         #expect(left.contains("ยังอยู่") && !left.contains("ลืมได้แล้ว"))
     }
@@ -48,14 +48,74 @@ import Testing
         defer { cleanUp() }
         try store.save([entry("ก")])
         try Data("not json".utf8).write(to: url)
-        #expect(store.load(days: 30).isEmpty)
+        #expect(store.load(days: 30).entries.isEmpty)
         let backup = folder.appending(path: "history.corrupt.json")
         #expect(try Data(contentsOf: backup) == Data("not json".utf8))
         #expect(try permissions(backup) == 0o600)
         try store.save([entry("ข")])
-        try store.deleteAll()
+        try store.save([])
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
-        try store.deleteAll()
+        try store.save([])
+    }
+
+    @Test func sayingThatAFileWasSetAsideLastsUntilItIsDeleted() throws {
+        defer { cleanUp() }
+        #expect(!store.load(days: 30).isSetAside)
+        try store.save([entry("ก")])
+        #expect(!store.load(days: 30).isSetAside)
+        try Data("not json".utf8).write(to: url)
+        #expect(store.load(days: 30).isSetAside)
+        try store.save([entry("ข")])
+        #expect(store.load(days: 30).isSetAside)
+        try store.save([])
+        #expect(!store.load(days: 30).isSetAside)
+    }
+
+    @Test func aFileThatCannotBeReadIsNotOverwritten() throws {
+        defer { cleanUp() }
+        try store.save([entry("สำคัญ")])
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: url.path)
+        #expect(store.load(days: 30).isSetAside)
+        try store.save([entry("ใหม่")])
+        let backup = folder.appending(path: "history.corrupt.json")
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: backup.path)
+        #expect(try String(contentsOf: backup, encoding: .utf8).contains("สำคัญ"))
+    }
+
+    @Test func theFileSetAsideIsForgottenToo() throws {
+        defer { cleanUp() }
+        try store.save([entry("ก")])
+        let backup = folder.appending(path: "history.corrupt.json")
+        try Data("x".utf8).write(to: backup)
+        try FileManager.default.setAttributes([.modificationDate: now - 29 * 86_400], ofItemAtPath: backup.path)
+        #expect(store.load(days: 30).isSetAside)
+        try FileManager.default.setAttributes([.modificationDate: now - 31 * 86_400], ofItemAtPath: backup.path)
+        #expect(!store.load(days: 30).isSetAside)
+        #expect(!FileManager.default.fileExists(atPath: backup.path))
+    }
+
+    @Test func aLateSaveDoesNotBringBackAnOlderVersion() throws {
+        defer { cleanUp() }
+        try store.save([entry("ก")], version: 1)
+        let store = store
+        try store.save([entry("ใหม่")], version: 3)
+        try store.save([entry("ลบแล้ว"), entry("ใหม่")], version: 2)
+        #expect(store.load(days: 30).entries.map(\.transcript) == ["ใหม่"])
+        try store.save([], version: 5)
+        try store.save([entry("ใหม่")], version: 4)
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+    }
+
+    @Test func leftoversOfAnInterruptedSaveAreRemoved() throws {
+        defer { cleanUp() }
+        try store.save([entry("ก")])
+        let draft = folder.appending(path: "history.\(UUID().uuidString).tmp")
+        try Data("ลับ".utf8).write(to: draft)
+        _ = store.load(days: 30)
+        #expect(!FileManager.default.fileExists(atPath: draft.path))
+        try Data("ลับ".utf8).write(to: draft)
+        try store.save([])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
     }
 
     @Test func savingInAReadOnlyFolderThrows() throws {

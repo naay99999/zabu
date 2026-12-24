@@ -25,6 +25,7 @@ struct HistoryView: View {
             .padding(10)
             Divider()
             if model.historyNotSaved { HistoryProblem().padding(10) }
+            if model.historyIsSetAside { SetAsideHistory().padding(10) }
             if entries.isEmpty {
                 VStack(spacing: 10) {
                     ZabuHead(query.isEmpty ? .ready : .problem).frame(height: 72)

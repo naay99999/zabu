@@ -69,6 +69,11 @@ import ZabuCore
         try photograph(sized(ModelsSettings(model: used)), "h2-models")
         try photograph(sized(HistorySettings(model: used)), "h3-history-settings")
         try photograph(sized(HistoryView(model: used)), "h4-history")
+        let damaged = FileManager.default.temporaryDirectory.appending(path: "zabu-damaged-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: damaged) }
+        try FileManager.default.createDirectory(at: damaged, withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: damaged.appending(path: "history.json"))
+        try photograph(sized(HistorySettings(model: AppModel(folder: damaged))), "h8-damaged")
         try photograph(sized(HistoryView(model: used, query: "8080")), "h5-search")
         try photograph(sized(HistoryView(model: used, query: "ไม่มีคำนี้")), "h6-nothing-found")
         try photograph(sized(HistoryView(model: empty)), "h7-empty")

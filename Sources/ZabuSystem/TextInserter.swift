@@ -6,7 +6,9 @@ import ZabuCore
 @MainActor public final class TextInserter {
     struct Environment {
         var isTrusted: @MainActor () -> Bool
-        var isSecureField: @MainActor () -> Bool
+        /// Nil when the app does not tell.
+        var isSecureField: @MainActor () -> Bool?
+        var secureInput: @MainActor () -> Bool
         var frontmostPID: @MainActor () -> pid_t?
     }
 
@@ -27,6 +29,7 @@ import ZabuCore
         self.init(pasteboard: pasteboard, sendPaste: sendPaste, restoreDelay: restoreDelay, environment: Environment(
             isTrusted: { Permissions.accessibility },
             isSecureField: Self.focusIsSecureField,
+            secureInput: { IsSecureEventInputEnabled() },
             frontmostPID: { NSWorkspace.shared.frontmostApplication?.processIdentifier }))
     }
 
@@ -37,8 +40,8 @@ import ZabuCore
         self.environment = environment
     }
 
-    /// Whether the cursor is in a password field.
-    public func focusIsSecure() -> Bool { environment.isSecureField() }
+    /// Whether what is said now may be a password, and must not be kept.
+    public func focusIsSecure() -> Bool { environment.isSecureField() ?? environment.secureInput() }
 
     /// Returns once the clipboard has been restored, or right away when the text was left on it.
     public func insert(_ text: String, targetPID: pid_t?) async -> PasteDecision {
@@ -48,7 +51,7 @@ import ZabuCore
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return .paste }
         let decision = PasteDecision.decide(
-            trusted: environment.isTrusted(), secureField: environment.isSecureField(),
+            trusted: environment.isTrusted(), secureField: environment.isSecureField() == true,
             targetPID: targetPID, frontmostPID: environment.frontmostPID())
         guard decision == .paste else {
             clearPasteboard()
@@ -106,16 +109,20 @@ import ZabuCore
 
     /// Asks about the focused field itself. `IsSecureEventInputEnabled()` would also be true for every terminal window
     /// with Secure Keyboard Entry on.
-    private static func focusIsSecureField() -> Bool {
+    private static func focusIsSecureField() -> Bool? {
         let system = AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(system, 0.1)
         var focused: CFTypeRef?
         guard AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
               let focused, CFGetTypeID(focused) == AXUIElementGetTypeID()
-        else { return false }
+        else { return nil }
         let element = focused as! AXUIElement
         var subrole: CFTypeRef?
-        AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole)
+        switch AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole) {
+        // Most fields have no subrole.
+        case .success, .noValue, .attributeUnsupported: break
+        default: return nil
+        }
         return subrole as? String == kAXSecureTextFieldSubrole
     }
 }

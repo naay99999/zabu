@@ -49,7 +49,7 @@ struct AISettings: View {
                 .disabled(model.settings.rewriteMode != .polite)
             }
             Section {
-                Text("AI อาจเข้าใจผิดได้ ถ้าตัวเลขหรือคำอังกฤษไม่ตรงกับที่พูด ซาบูจะเตือน และข้อความเดิมอยู่ในประวัติเสมอ")
+                Text("AI อาจเข้าใจผิดได้ ถ้าตัวเลขหรือคำอังกฤษไม่ตรงกับที่พูด ซาบูจะเตือน ข้อความเดิมดูได้ในประวัติ")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

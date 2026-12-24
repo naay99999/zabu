@@ -25,6 +25,9 @@ import ZabuSystem
     /// Newest first.
     private(set) var history: [HistoryEntry]
     private(set) var historyNotSaved = false
+    /// A history that could not be read is still on disk.
+    private(set) var historyIsSetAside: Bool
+    var hasStoredHistory: Bool { !history.isEmpty || historyIsSetAside }
     /// Stays available with the history turned off.
     private(set) var lastEntry: HistoryEntry?
     /// The latest change works now but will be gone after a restart.
@@ -38,6 +41,7 @@ import ZabuSystem
     @ObservationIgnored private let historyStore: HistoryStore
     @ObservationIgnored private(set) var historySaving: Task<Void, Never>?
     @ObservationIgnored private var historyIsUnsaved = false
+    @ObservationIgnored private var historyVersion = 0
     /// Called when the user needs to see the models page.
     @ObservationIgnored var showModels: (() -> Void)?
     @ObservationIgnored private let engine: VisaiEngine
@@ -63,7 +67,9 @@ import ZabuSystem
         speech = ModelDownloads(store: store)
         let historyStore = HistoryStore(url: folder.appending(path: "history.json"))
         self.historyStore = historyStore
-        history = historyStore.load(days: settings.historyDays)
+        let loaded = historyStore.load(days: settings.historyDays)
+        history = loaded.entries
+        historyIsSetAside = loaded.isSetAside
 
         let typhoon = ModelStore(
             root: folder.appending(path: "Models"), folder: "typhoon2.5-4b", keepsCompiledCopy: false, manifest: .typhoon)
@@ -137,6 +143,12 @@ import ZabuSystem
         refreshPermissions()
         activateHotkey()
         activateAIKey()
+        Task { [weak self] in
+            while let self {
+                forgetOldHistory(now: .now)
+                try? await Task.sleep(for: .seconds(3600))
+            }
+        }
         await rewriting.refresh()
         await speech.refresh()
         if speech.status == .ready { await controller.load() }
@@ -147,7 +159,8 @@ import ZabuSystem
         controller.cancel()
         remapper.restore()
         if settingsNotSaved { try? settingsStore.save(settings) }
-        if historyIsUnsaved { try? historyStore.save(history) }
+        // An older version that is still being saved can no longer replace this one.
+        if historyIsUnsaved { try? historyStore.save(history, version: historyVersion + 1) }
     }
 
     func update(_ change: (inout UserSettings) -> Void) {
@@ -164,7 +177,7 @@ import ZabuSystem
         } catch {
             settingsNotSaved = true
         }
-        if daysChanged { changeHistory { $0 = $0.recent(days: updated.historyDays, now: .now) } }
+        if daysChanged { forgetOldHistory(now: .now) }
         if modeChanged { Task { [engine] in await engine.setMode(updated.mode) } }
     }
 
@@ -323,7 +336,15 @@ import ZabuSystem
 
     func deleteAllHistory() {
         lastEntry = nil
+        historyIsSetAside = false
         changeHistory { $0 = [] }
+    }
+
+    /// The limit also holds while the app keeps running and nothing new is said.
+    func forgetOldHistory(now: Date) {
+        let recent = history.recent(days: settings.historyDays, now: now)
+        if recent.count < history.count { changeHistory { $0 = recent } }
+        if historyIsSetAside { historyIsSetAside = historyStore.keepsBackup(days: settings.historyDays, now: now) }
     }
 
     func setKeepsHistory(_ on: Bool, deleteExisting: Bool) {
@@ -335,12 +356,12 @@ import ZabuSystem
     private func changeHistory(_ change: (inout [HistoryEntry]) -> Void) {
         change(&history)
         historyIsUnsaved = true
-        let entries = history, previous = historySaving
+        historyVersion += 1
+        let entries = history, version = historyVersion, previous = historySaving
         historySaving = Task { [historyStore] in
             await previous?.value
             let isSaved = await Task.detached {
-                // Also removes a damaged file that was set aside.
-                (try? entries.isEmpty ? historyStore.deleteAll() : historyStore.save(entries)) != nil
+                (try? historyStore.save(entries, version: version)) != nil
             }.value
             historyNotSaved = !isSaved
             if isSaved, entries == history { historyIsUnsaved = false }

@@ -12,7 +12,7 @@ struct HistorySettings: View {
                 Toggle(isOn: Binding(
                     get: { model.settings.keepsHistory },
                     set: { on in
-                        if !on, !model.history.isEmpty { asksAboutExisting = true } else { model.setKeepsHistory(on, deleteExisting: false) }
+                        if !on, model.hasStoredHistory { asksAboutExisting = true } else { model.setKeepsHistory(on, deleteExisting: false) }
                     })
                 ) {
                     Text("เก็บประวัติข้อความ")
@@ -25,17 +25,18 @@ struct HistorySettings: View {
                 }
                 .disabled(!model.settings.keepsHistory)
                 if model.historyNotSaved { HistoryProblem() }
+                if model.historyIsSetAside { SetAsideHistory() }
             }
             Section {
                 LabeledContent("มีอยู่ \(model.history.count) รายการ") {
                     HStack {
                         Button("เปิดประวัติ…", action: openHistory)
-                        Button("ลบทั้งหมด…", role: .destructive) { asksToDelete = true }.disabled(model.history.isEmpty)
+                        Button("ลบทั้งหมด…", role: .destructive) { asksToDelete = true }.disabled(!model.hasStoredHistory)
                     }
                 }
             }
             Section {
-                Text("เก็บในเครื่องนี้เท่านั้นและไม่รวมใน Time Machine แต่ไม่ได้เข้ารหัสเพิ่ม ข้อความที่พูดใส่ช่องรหัสผ่านไม่ถูกเก็บ ยกเว้นรหัสผ่านใน terminal ซึ่งซาบูตรวจไม่ได้")
+                Text("เก็บในเครื่องนี้เท่านั้นและไม่รวมใน Time Machine แต่ไม่ได้เข้ารหัสเพิ่ม ข้อความที่พูดใส่ช่องรหัสผ่านไม่ถูกเก็บ ยกเว้นใน terminal และแอปที่ไม่บอกว่าเป็นช่องรหัสผ่าน")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -56,9 +57,17 @@ struct HistorySettings: View {
     }
 }
 
+struct SetAsideHistory: View {
+    var body: some View {
+        Label("ไฟล์ประวัติเดิมเสียหายหรืออ่านไม่ได้ ซาบูแยกเก็บไว้และเริ่มประวัติใหม่ให้ กด “ลบทั้งหมด” ในหน้าตั้งค่าเพื่อลบไฟล์นั้น",
+              systemImage: "exclamationmark.triangle")
+            .font(.callout).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 struct HistoryProblem: View {
     var body: some View {
-        Label("บันทึกประวัติไม่สำเร็จ รายการล่าสุดจะหายเมื่อปิดแอป ตรวจพื้นที่ว่างในเครื่อง", systemImage: "exclamationmark.triangle")
+        Label("บันทึกประวัติไม่สำเร็จ สิ่งที่เพิ่มหรือลบล่าสุดจะไม่มีผลเมื่อเปิดแอปใหม่ ตรวจพื้นที่ว่างในเครื่อง", systemImage: "exclamationmark.triangle")
             .font(.callout).foregroundStyle(.red)
     }
 }

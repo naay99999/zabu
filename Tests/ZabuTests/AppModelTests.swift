@@ -144,4 +144,51 @@ import ZabuSystem
         #expect(model.history.map(\.transcript) == ["ใหม่"])
         await model.historySaving?.value
     }
+
+    @Test func aDamagedHistoryIsMentionedUntilEverythingIsDeleted() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("not json".utf8).write(to: historyFile)
+        let model = AppModel(folder: folder, loginItem: login)
+        #expect(model.historyIsSetAside && model.hasStoredHistory && model.history.isEmpty)
+        model.deleteAllHistory()
+        #expect(!model.historyIsSetAside && !model.hasStoredHistory)
+        await model.historySaving?.value
+        #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "history.corrupt.json").path))
+    }
+
+    @Test func oldEntriesAreForgottenWhileTheAppKeepsRunning() async {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let model = AppModel(folder: folder, loginItem: login)
+        model.remember(entry("เก่า"))
+        model.setKeepsHistory(false, deleteExisting: false)
+        model.forgetOldHistory(now: .now.addingTimeInterval(29 * 86_400))
+        #expect(model.history.count == 1)
+        model.forgetOldHistory(now: .now.addingTimeInterval(31 * 86_400))
+        #expect(model.history.isEmpty)
+        await model.historySaving?.value
+        #expect(!FileManager.default.fileExists(atPath: historyFile.path))
+    }
+
+    @Test func deletingAlsoForgetsTheLatestText() async {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let model = AppModel(folder: folder, loginItem: login)
+        model.remember(entry("ก"))
+        #expect(model.lastEntry?.text == "ก")
+        model.delete(model.history[0].id)
+        #expect(model.lastEntry == nil)
+        model.remember(entry("ข"))
+        model.deleteAllHistory()
+        #expect(model.lastEntry == nil)
+        await model.historySaving?.value
+    }
+
+    @Test func quittingRightAfterDeletingLeavesNothing() {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let model = AppModel(folder: folder, loginItem: login)
+        model.remember(entry("ลับ"))
+        model.deleteAllHistory()
+        model.shutDown()
+        #expect(!FileManager.default.fileExists(atPath: historyFile.path))
+    }
 }

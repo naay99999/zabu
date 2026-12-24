@@ -7,11 +7,20 @@ import ZabuCore
     private let pasteboard = NSPasteboard.withUniqueName()
 
     private func inserter(
-        trusted: Bool = true, frontmost: pid_t? = 5, onPaste: @escaping @MainActor () -> Void = {}
+        trusted: Bool = true, secureField: Bool? = false, secureInput: Bool = false, frontmost: pid_t? = 5, onPaste: @escaping @MainActor () -> Void = {}
     ) -> TextInserter {
         TextInserter(
             pasteboard: pasteboard, sendPaste: onPaste, restoreDelay: .milliseconds(1),
-            environment: .init(isTrusted: { trusted }, isSecureField: { false }, frontmostPID: { frontmost }))
+            environment: .init(isTrusted: { trusted }, isSecureField: { secureField }, secureInput: { secureInput }, frontmostPID: { frontmost }))
+    }
+
+    /// Password fields turn on secure input, but so does a terminal, whose field can be asked.
+    @Test(arguments: [(true, false, true), (false, true, false), (nil, true, true), (nil, false, false)] as [(Bool?, Bool, Bool)])
+    func secureInputDecidesWhenTheFieldCannotBeAsked(field: Bool?, input: Bool, isSecure: Bool) async {
+        let inserter = inserter(secureField: field, secureInput: input)
+        #expect(inserter.focusIsSecure() == isSecure)
+        // Pasting into a terminal has to keep working.
+        #expect(await inserter.insert("ก", targetPID: 5) == .paste || field == true)
     }
 
     private func put(_ text: String) {

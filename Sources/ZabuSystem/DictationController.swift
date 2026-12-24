@@ -54,8 +54,6 @@ extension TextInserter: TextInserting {}
     private var mode: RewriteMode?
     private var isRewriting = false
     private var isSlow = false
-    /// The text of the last dictation, as it was pasted. Kept in memory only.
-    public private(set) var lastTranscript: String?
     /// What the user has said so far in this recording. Never stored, and never what gets inserted.
     public private(set) var liveText = LiveText()
 
@@ -295,7 +293,6 @@ extension TextInserter: TextInserting {}
                     return
                 }
             }
-            lastTranscript = result.text
             if !isSecure, !inserter.focusIsSecure() {
                 onEntry?(HistoryEntry(
                     transcript: text, replacements: replacements, rewrite: result.isRewrite ? result.text : nil,

@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import Synchronization
 
 /// One dictation. Holds neither the sound nor the app it was meant for.
 public struct HistoryEntry: Codable, Sendable, Equatable, Identifiable {
@@ -46,8 +47,16 @@ extension [HistoryEntry] {
 
 /// Keeps the history in one file that only the user can read and that backups leave out.
 public final class HistoryStore: Sendable {
+    public struct Loaded: Sendable {
+        public var entries: [HistoryEntry]
+        /// A history that could not be read is kept under another name.
+        public var isSetAside: Bool
+    }
+
     private let url: URL
     private let now: @Sendable () -> Date
+    /// The newest version on disk. Holding it also keeps two saves apart.
+    private let saved = Mutex(0)
 
     public init(url: URL, now: @escaping @Sendable () -> Date = { Date() }) {
         self.url = url
@@ -57,20 +66,43 @@ public final class HistoryStore: Sendable {
     private var folder: URL { url.deletingLastPathComponent() }
     private var backup: URL { folder.appending(path: "history.corrupt.json") }
 
-    /// Never fails: an unreadable file is set aside. Entries over the limit are removed from the file as well.
-    public func load(days: Int) -> [HistoryEntry] {
-        guard let data = try? Data(contentsOf: url) else { return [] }
-        guard let entries = try? JSONDecoder().decode([HistoryEntry].self, from: data) else {
-            try? FileManager.default.removeItem(at: backup)
-            try? FileManager.default.moveItem(at: url, to: backup)
-            return []
+    /// Never fails: an unreadable file is set aside. What is over the limit is removed from disk as well.
+    public func load(days: Int) -> Loaded {
+        saved.withLock { _ in
+            for draft in drafts { try? FileManager.default.removeItem(at: draft) }
+            var entries: [HistoryEntry] = []
+            if FileManager.default.fileExists(atPath: url.path) {
+                if let data = try? Data(contentsOf: url), let all = try? JSONDecoder().decode([HistoryEntry].self, from: data) {
+                    entries = all.recent(days: days, now: now())
+                    if entries.count < all.count { try? write(entries) }
+                } else {
+                    // Replaces an older one.
+                    rename(url.path, backup.path)
+                }
+            }
+            return Loaded(entries: entries, isSetAside: keepsBackup(days: days, now: now()))
         }
-        let recent = entries.recent(days: days, now: now())
-        if recent.count < entries.count { try? save(recent) }
-        return recent
     }
 
-    public func save(_ entries: [HistoryEntry]) throws {
+    /// Removes the file that was set aside once everything in it is over the limit. Returns whether it is still there.
+    @discardableResult public func keepsBackup(days: Int, now: Date) -> Bool {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: backup.path) else { return false }
+        // It was last written when its newest entry was added, or later.
+        guard let date = attributes[.modificationDate] as? Date, date <= now.addingTimeInterval(-Double(days) * 86_400) else { return true }
+        return (try? FileManager.default.removeItem(at: backup)) == nil
+    }
+
+    /// Saving nothing removes every file. A version older than the one on disk is ignored.
+    public func save(_ entries: [HistoryEntry], version: Int? = nil) throws {
+        try saved.withLock { saved in
+            let version = version ?? saved + 1
+            guard version >= saved else { return }
+            if entries.isEmpty { try deleteAll() } else { try write(entries) }
+            saved = version
+        }
+    }
+
+    private func write(_ entries: [HistoryEntry]) throws {
         let files = FileManager.default
         try files.createDirectory(at: folder, withIntermediateDirectories: true)
         let data = try JSONEncoder().encode(entries)
@@ -93,9 +125,15 @@ public final class HistoryStore: Sendable {
         }
     }
 
-    public func deleteAll() throws {
-        for file in [url, backup] where FileManager.default.fileExists(atPath: file.path) {
+    private func deleteAll() throws {
+        for file in [url, backup] + drafts where FileManager.default.fileExists(atPath: file.path) {
             try FileManager.default.removeItem(at: file)
         }
+    }
+
+    /// Left behind when the app stopped in the middle of saving.
+    private var drafts: [URL] {
+        ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.lastPathComponent.hasPrefix("history.") && $0.pathExtension == "tmp" }
     }
 }

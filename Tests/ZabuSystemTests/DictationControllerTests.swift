@@ -128,7 +128,6 @@ private actor FakeRewriter: TextRewriter {
         await engine.answer(.success("เอ่อ ช่วยคอมมิต"))
         await c.work?.value
         #expect(inserter.inserted.map(\.text) == ["ช่วย commit"])
-        #expect(c.lastTranscript == "ช่วย commit")
         #expect(c.status == .ready && !c.isActive)
     }
 
@@ -464,7 +463,6 @@ private actor FakeRewriter: TextRewriter {
         await rewriter.answer(.success("รบกวนแก้ commit ให้ถูก"))
         await c.work?.value
         #expect(inserter.inserted.map(\.text) == ["รบกวนแก้ commit ให้ถูก"])
-        #expect(c.lastTranscript == "รบกวนแก้ commit ให้ถูก")
         #expect(c.status == .ready && c.activeMode == nil)
     }
 
