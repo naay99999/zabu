@@ -40,6 +40,8 @@ struct PrivateFile: Sendable {
 
     func delete() throws { try remove([url] + drafts) }
 
+    func deleteBackup() throws { try remove([backup]) }
+
     func deleteAll() throws { try remove([url, backup] + drafts) }
 
     private func remove(_ all: [URL]) throws {

@@ -50,6 +50,7 @@ You need an Xcode with Swift 6 and about 5 GB of free space.
 
 ```bash
 scripts/build-app.sh
+rm -rf /Applications/Zabu.app
 cp -R build/Zabu.app /Applications/
 open /Applications/Zabu.app
 ```

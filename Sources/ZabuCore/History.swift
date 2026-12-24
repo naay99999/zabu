@@ -113,12 +113,13 @@ public final class HistoryStore: Sendable {
         return (try? FileManager.default.removeItem(at: file.backup)) == nil
     }
 
-    /// Saving nothing removes every file. A version older than the one on disk is ignored.
-    public func save(_ entries: [HistoryEntry], version: Int? = nil) throws {
+    /// A file that was set aside stays, unless `forgetsSetAside`. A version older than the one on disk is ignored.
+    public func save(_ entries: [HistoryEntry], version: Int? = nil, forgetsSetAside: Bool = false) throws {
         try saved.withLock { saved in
             let version = version ?? saved + 1
             guard version >= saved else { return }
-            if entries.isEmpty { try file.deleteAll() } else { try write(entries) }
+            if forgetsSetAside { try file.deleteBackup() }
+            if entries.isEmpty { try file.delete() } else { try write(entries) }
             saved = version
         }
     }

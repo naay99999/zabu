@@ -49,6 +49,8 @@ import ZabuSystem
     @ObservationIgnored private let exampleStore: ExampleStore
     @ObservationIgnored private(set) var historySaving: Task<Void, Never>?
     @ObservationIgnored private var historyIsUnsaved = false
+    /// Stays set, in case it did not work the first time.
+    @ObservationIgnored private var forgetsOldHistoryFile = false
     @ObservationIgnored private var historyVersion = 0
     /// Called when the user needs to see the models page.
     @ObservationIgnored var showModels: (() -> Void)?
@@ -208,7 +210,7 @@ import ZabuSystem
         if settingsNotSaved { try? settingsStore.save(settings) }
         // An older version that is still being saved can no longer replace this one.
         if examplesNotSaved { try? saveExamples() }
-        if historyIsUnsaved { try? historyStore.save(history, version: historyVersion + 1) }
+        if historyIsUnsaved { try? historyStore.save(history, version: historyVersion + 1, forgetsSetAside: forgetsOldHistoryFile) }
     }
 
     func update(_ change: (inout UserSettings) -> Void) {
@@ -441,6 +443,7 @@ import ZabuSystem
     func deleteAllHistory() {
         lastEntry = nil
         historyIsSetAside = false
+        forgetsOldHistoryFile = true
         changeHistory { $0 = [] }
     }
 
@@ -461,11 +464,11 @@ import ZabuSystem
         change(&history)
         historyIsUnsaved = true
         historyVersion += 1
-        let entries = history, version = historyVersion, previous = historySaving
+        let entries = history, version = historyVersion, previous = historySaving, forgets = forgetsOldHistoryFile
         historySaving = Task { [historyStore] in
             await previous?.value
             let isSaved = await Task.detached {
-                (try? historyStore.save(entries, version: version)) != nil
+                (try? historyStore.save(entries, version: version, forgetsSetAside: forgets)) != nil
             }.value
             historyNotSaved = !isSaved
             if isSaved, entries == history { historyIsUnsaved = false }

@@ -299,6 +299,19 @@ import ZabuSystem
         #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "history.corrupt.json").path))
     }
 
+    @Test func deletingTheLastEntryKeepsADamagedHistory() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("not json".utf8).write(to: historyFile)
+        let model = AppModel(folder: folder, loginItem: login)
+        let new = entry("ก")
+        model.remember(new)
+        model.delete(new.id)
+        await model.historySaving?.value
+        #expect(model.historyIsSetAside && model.history.isEmpty)
+        #expect(FileManager.default.fileExists(atPath: folder.appending(path: "history.corrupt.json").path))
+    }
+
     @Test func oldEntriesAreForgottenWhileTheAppKeepsRunning() async {
         defer { try? FileManager.default.removeItem(at: folder) }
         let model = AppModel(folder: folder, loginItem: login)

@@ -306,7 +306,7 @@ extension TextInserter: TextInserting {}
             // The next dictation may start while the clipboard is being restored.
             finish(run, notice: result.notice)
             if case .clipboardOnly = await inserter.insert(result.text, targetPID: target) {
-                let message = [L("คัดลอกข้อความไว้แล้ว กด ⌘V เพื่อวาง", "Copied. Press ⌘V to paste."), result.notice].compactMap(\.self).joined(separator: "\n")
+                let message = [L("คัดลอกข้อความไว้แล้ว กด ⌘V เพื่อวาง", "Copied. Press ⌘V to paste."), result.secondLine ?? result.notice].compactMap(\.self).joined(separator: "\n")
                 if isActive { lateNotice = message } else { show(message) }
             }
         }
@@ -317,6 +317,8 @@ extension TextInserter: TextInserting {}
         var isRewrite = false
         var ending: PoliteEnding?
         var notice: String?
+        /// A shorter one, for below another notice.
+        var secondLine: String?
     }
 
     /// Never fails: whatever goes wrong, the user gets the words they said.
@@ -354,11 +356,10 @@ extension TextInserter: TextInserting {}
                 return Rewritten(
                     text: result, isRewrite: true, ending: ending, notice: answer.mayKeepCorrection ? L("มีการพูดแก้ ตรวจอีกครั้ง", "You corrected yourself. Please check.") : nil)
             case .checkWords(let result, let words):
-                let list = words.prefix(4).joined(separator: ", ")
-                let notice = answer.mayKeepCorrection
-                    ? L("มีการพูดแก้ ตรวจอีกครั้ง: \(list)", "You corrected yourself. Please check: \(list)")
-                    : L("ตรวจอีกครั้ง: \(list)", "Please check: \(list)")
-                return Rewritten(text: result, isRewrite: true, ending: ending, notice: notice)
+                return Rewritten(
+                    text: result, isRewrite: true, ending: ending,
+                    notice: Self.checkNotice(words, wasCorrected: answer.mayKeepCorrection),
+                    secondLine: Self.checkNotice(words, wasCorrected: answer.mayKeepCorrection, isSecondLine: true))
             case .unusable: logger.error("The rewrite was not usable")
             }
         } catch {
@@ -367,6 +368,16 @@ extension TextInserter: TextInserting {}
         return Rewritten(text: text, notice: isTranslating
             ? L("แปลไม่สำเร็จ วางข้อความเดิมให้แล้ว", "Could not translate. Kept the original.")
             : L("เรียบเรียงไม่สำเร็จ วางข้อความเดิมให้แล้ว", "Could not rewrite. Kept the original."))
+    }
+
+    /// The bar has room for two lines, so words that do not fit are left out.
+    static func checkNotice(_ words: [String], wasCorrected: Bool, isSecondLine: Bool = false) -> String {
+        let limit = isSecondLine ? 22 : 36
+        var list = String((words.first ?? "").prefix(limit))
+        for word in words.prefix(4).dropFirst() where list.count + word.count + 2 <= limit { list += ", " + word }
+        return wasCorrected && !isSecondLine
+            ? L("มีการพูดแก้ ตรวจอีกครั้ง: \(list)", "You corrected yourself. Please check: \(list)")
+            : L("ตรวจอีกครั้ง: \(list)", "Please check: \(list)")
     }
 
     private func finish(_ run: Int, notice: String? = nil) {

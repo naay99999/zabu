@@ -2,6 +2,7 @@ import Foundation
 import Testing
 import ZabuCore
 @testable import Zabu
+@testable import ZabuSystem
 
 @Suite struct LanguageTests {
     /// Thai that stays Thai in the English app.
@@ -53,6 +54,20 @@ import ZabuCore
             }
         }
         #expect(count > 15)
+    }
+
+    @Test(arguments: [Language.thai, .english], [["README", "production", "staging", "webhook"], ["KUBERNETES-MIDDLEWARE-GATEWAY-CONFIGURATION-MWMWMWMWMWMWMWMW", "2569"]])
+    @MainActor func wordsToCheckFitIntoTheBar(language: Language, words: [String]) {
+        Language.$current.withValue(language) {
+            let line = BarText.size(of: "ก ปู่ที่ Ag", width: .infinity).height
+            func lines(_ text: String) -> Double { (BarText.size(of: text, width: BarText.maxWidth).height / line).rounded() }
+            for wasCorrected in [true, false] {
+                #expect(lines(DictationController.checkNotice(words, wasCorrected: wasCorrected)) <= 2)
+                let second = DictationController.checkNotice(words, wasCorrected: wasCorrected, isSecondLine: true)
+                #expect(lines(second) == 1, "\(second)")
+                #expect(second.contains(words[0].prefix(6)))
+            }
+        }
     }
 
     @Test func choosingALanguage() throws {

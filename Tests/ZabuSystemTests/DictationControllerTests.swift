@@ -564,6 +564,18 @@ private actor FakeRewriter: TextRewriter {
         #expect(c.status == .notice("คัดลอกข้อความไว้แล้ว กด ⌘V เพื่อวาง\nตรวจอีกครั้ง: 80"))
     }
 
+    /// The bar has two lines, and the first one says where the text is.
+    @Test func afterCopyingTheWordsToCheckTakeOneLine() async {
+        world.settings.rewriteMode = .translate
+        await rewriter.keepCorrections()
+        inserter.decision = .clipboardOnly(.appChanged)
+        let c = await makeController()
+        await speakToAI(c)
+        await rewriter.answer(.success("Fix it"))
+        await c.work?.value
+        #expect(c.status == .notice("คัดลอกข้อความไว้แล้ว กด ⌘V เพื่อวาง\nตรวจอีกครั้ง: commit"))
+    }
+
     @Test func escWhileRewritingPastesNothingAndKeepsTheOriginal() async {
         let c = await makeController()
         await speakToAI(c)

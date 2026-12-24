@@ -50,6 +50,7 @@ Zabu แก้คำทับศัพท์สาย dev ให้ (คอม�
 
 ```bash
 scripts/build-app.sh
+rm -rf /Applications/Zabu.app
 cp -R build/Zabu.app /Applications/
 open /Applications/Zabu.app
 ```

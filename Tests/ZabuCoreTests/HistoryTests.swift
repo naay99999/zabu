@@ -53,7 +53,10 @@ import Testing
         #expect(try Data(contentsOf: backup) == Data("not json".utf8))
         #expect(try permissions(backup) == 0o600)
         try store.save([entry("ข")])
+        // Deleting the last entry is not deleting what was set aside.
         try store.save([])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["history.corrupt.json"])
+        try store.save([], forgetsSetAside: true)
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
         try store.save([])
     }
@@ -67,7 +70,7 @@ import Testing
         #expect(store.load(days: 30).isSetAside)
         try store.save([entry("ข")])
         #expect(store.load(days: 30).isSetAside)
-        try store.save([])
+        try store.save([], forgetsSetAside: true)
         #expect(!store.load(days: 30).isSetAside)
     }
 
