@@ -24,7 +24,24 @@ Also fixed: at least 0.5 similarity, and the word list's protected ordinary word
 for being on by default was 34 terms and 2 wrong insertions, so the method passes with nothing to spare on terms.
 Ten recordings of one person are a small sample.
 
-The app itself (`zabu-eval --boost`, release build, M4, second model on the GPU) gives the same counts, and adds 17–33 ms
-to the median, at most 42 ms, with lists of 40 to 150 words.
+## After the review: text that is already right
+
+A review found that this version also changed correct text: แบรนด์ became branch, จ่ายบิล became build, and a written
+"pull request" was doubled. The app now leaves a place alone when it holds a listed term, a known everyday word, or a word
+both models heard letter by letter. This part exists only in Swift (`WordPlacer.swift`), and `measure.py` describes the
+version before it. The rules were tried out on made-up speech. The real recordings were measured twice with them: the first
+version of the rules gave 33/44, and after a change made for the made-up speech (words that lost their end) it was 34/44.
+
+`zabu-eval --boost`, release build, M4. "Right text" gives the sentence itself to the search instead of VISAI's text, so any
+change is a mistake.
+
+| | Terms | Wrong: known / 40 absent / 150 words | Right text changed |
+|---|---|---|---|
+| Made-up speech (180 clips) | 77 → 122/144 | 0 / – / 0 | 0 |
+| Everyday sentences, `scripts/edge/ordinary.txt` (135 clips) | | 6 / – / 6 | 0 |
+| 10 real recordings | 29 → 34/44 | 0 / 1 / 1 | 0 |
+
+The 6 wrong ones are places VISAI had already misheard (จ่ายบิล as จ่ายบิ้ว), which then became a dev term (build).
+Boosting adds 10–40 ms to the median.
 
 `absent.txt` holds product names that none of the recordings contain. The first 40 are the absent-words check.

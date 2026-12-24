@@ -28,7 +28,8 @@ public struct HeardScalar: Sendable, Equatable {
 
 /// Decides which finds are believable and writes them over the part of the text they were heard in.
 ///
-/// The text comes from another model, so a find that sounds like the text there is confirmed twice. The numbers were
+/// The text comes from another model, so a find that sounds like the text there is confirmed twice. For the same reason a
+/// find gives way where the text is already right: a listed word, an everyday word, or a word both models heard. The numbers were
 /// measured with `scripts/edge/measure.py`; see `Tests/BoostCases/README.md`.
 public enum WordPlacer {
     private static let lowestAverage = -2.0
@@ -44,13 +45,36 @@ public enum WordPlacer {
     public static func place(
         _ finds: [WordFind], words: [ListenedWord], heard: [HeardScalar], in text: String
     ) -> (text: String, replacements: [Correction]) {
-        guard !finds.isEmpty, !text.isEmpty else { return (text, []) }
+        guard !text.isEmpty else { return (text, []) }
         let source = Array(text.unicodeScalars)
         let boundaries = Set(ThaiText.wordBoundaries(in: text).map {
             text.unicodeScalars.distance(from: text.startIndex, to: $0)
         })
-        let positions = align(heard.map { lowercased($0.scalar) }, with: source.map(lowercased))
+        let text = source.map(lowercased), heardText = heard.map { lowercased($0.scalar) }
+        let positions = align(heardText, with: text)
         let listed = Dictionary(words.map { ($0.term, $0) }) { first, _ in first }
+
+        let written = writtenTerms(words.filter { !$0.isOrdinary }, in: text)
+        let everyday = everydayWords(except: words, in: text, boundaries: boundaries)
+        /// Letter by letter, without anything in between.
+        func isAgreed(_ range: Range<Int>) -> Bool {
+            guard let start = positions.firstIndex(of: range.lowerBound), start + range.count <= heardText.count else { return false }
+            return heardText[start..<start + range.count].elementsEqual(text[range])
+        }
+        func isRight(_ range: Range<Int>, _ word: ListenedWord) -> Bool {
+            let isLongerTerm = { (place: Place) in
+                word.term.count > place.term.count && word.term.lowercased().contains(place.term.lowercased())
+                    && range.lowerBound <= place.range.lowerBound && range.upperBound >= place.range.upperBound
+            }
+            if written.contains(where: { $0.range.overlaps(range) && !isLongerTerm($0) }) { return true }
+            let isPartOfMore = { (word: Range<Int>) in
+                // เว็บ in a misheard webhook.
+                range.lowerBound <= word.lowerBound && range.upperBound >= word.upperBound && range.count >= word.count + 3
+            }
+            if everyday.contains(where: { $0.overlaps(range) && !isPartOfMore($0) }) { return true }
+            // Also without its end, which both models tend to drop from foreign words: พรอม(ต์).
+            return isAgreed(range) && !word.spellings.contains { $0.lowercased().hasScalarPrefix(text[range]) }
+        }
 
         let places = finds.compactMap { find -> Place? in
             guard let word = listed[find.term],
@@ -61,7 +85,8 @@ public enum WordPlacer {
             let margin = Double(find.score) - lowestAverage - costOfSoundingDifferent * (1 - similarity)
                 - strictnessPerMissingCharacter * Double(max(0, shortLength - find.length))
             guard margin >= 0, similarity >= lowestSimilarity,
-                  Double(find.worst) + 0.05 * length >= lowestWorst else { return nil }
+                  Double(find.worst) + 0.05 * length >= lowestWorst,
+                  word.isOrdinary || !isRight(range, word) else { return nil }
             return Place(range: range, term: find.term, isOrdinary: word.isOrdinary, value: (margin + 1) * length)
         }
 
@@ -70,7 +95,41 @@ public enum WordPlacer {
         where !taken.contains(where: { $0.range.overlaps(place.range) }) {
             taken.append(place)
         }
+        taken += written.filter { term in !taken.contains { $0.range.overlaps(term.range) } }
         return write(taken.filter { !$0.isOrdinary }.sorted { $0.range.lowerBound < $1.range.lowerBound }, over: source)
+    }
+
+    /// Every place where a listed word is already spelled out, longer words first.
+    private static func writtenTerms(_ words: [ListenedWord], in text: [Unicode.Scalar]) -> [Place] {
+        var places: [Place] = []
+        for word in words.sorted(by: { $0.term.unicodeScalars.count > $1.term.unicodeScalars.count }) {
+            for range in occurrences(of: word.term, in: text) where !places.contains(where: { $0.range.overlaps(range) }) {
+                places.append(Place(range: range, term: word.term, isOrdinary: false, value: 0))
+            }
+        }
+        return places
+    }
+
+    /// A word the user taught as a spelling of something else is not an everyday word to them.
+    private static func everydayWords(
+        except words: [ListenedWord], in text: [Unicode.Scalar], boundaries: Set<Int>
+    ) -> [Range<Int>] {
+        let taught = Set(words.filter { !$0.isOrdinary }.flatMap(\.spellings))
+        return (WordList.everyday + Vocabulary.protectedWords).filter { !taught.contains($0) }.flatMap { word in
+            // Short ones also occur inside other words.
+            occurrences(of: word, in: text).filter {
+                $0.count >= 5 || (boundaries.contains($0.lowerBound) && boundaries.contains($0.upperBound))
+            }
+        }
+    }
+
+    private static func occurrences(of word: String, in text: [Unicode.Scalar]) -> [Range<Int>] {
+        let word = word.unicodeScalars.map(lowercased)
+        guard !word.isEmpty, word.count <= text.count else { return [] }
+        return (0...text.count - word.count).filter { start in
+            text[start..<start + word.count].elementsEqual(word)
+                && canCut(text, at: start) && canCut(text, at: start + word.count)
+        }.map { $0..<$0 + word.count }
     }
 
     private static func write(_ places: [Place], over source: [Unicode.Scalar]) -> (String, [Correction]) {
@@ -208,4 +267,9 @@ public enum WordPlacer {
     private static func lowercased(_ scalar: Unicode.Scalar) -> Unicode.Scalar {
         ("A"..."Z").contains(scalar) ? Unicode.Scalar(scalar.value + 32)! : scalar
     }
+}
+
+private extension String {
+    /// `hasPrefix` compares whole characters, and a Thai letter with its marks is one.
+    func hasScalarPrefix(_ prefix: ArraySlice<Unicode.Scalar>) -> Bool { unicodeScalars.starts(with: prefix) }
 }

@@ -7,7 +7,8 @@
 
 `--reference` is the `boosting` folder of github.com/warit-s/typhoon-asr-edge (Apache 2.0), whose search is used here.
 `--bounds` is a program that reads lines and prints {line: [word boundaries]}, using the same code as the app.
-This file is the specification of Sources/ZabuCore/WordSearch.swift and WordPlacer.swift.
+This file chose the method of Sources/ZabuCore/WordSearch.swift and WordPlacer.swift. The app has since got rules that
+protect text that is already right; `zabu-eval --boost` measures those.
 """
 import argparse, glob, itertools, json, os, re, subprocess, sys, time
 import numpy as np

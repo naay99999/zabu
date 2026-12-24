@@ -6,7 +6,7 @@ import ZabuSpeech
 
 let usage = """
     usage: zabu-eval <wavdir> --model DIR [--mode accurate|fast] [--raw] [--sentences FILE]
-           zabu-eval <wavdir> --model DIR --sentences FILE --boost LISTS [--units ne|gpu|cpu] [--texts]
+           zabu-eval <wavdir> --model DIR --sentences FILE --boost LISTS [--perfect] [--units ne|gpu|cpu] [--texts]
            zabu-eval --rewrite CASES --model DIR --split tune|held|long [--mode prompt|polite|casual|formal]
     """
 
@@ -51,6 +51,8 @@ default: .cpuAndGPU
 }
 let showsTexts = arguments.contains("--texts")
 arguments.removeAll { $0 == "--texts" }
+let isPerfect = arguments.contains("--perfect")
+arguments.removeAll { $0 == "--perfect" }
 let raw = arguments.contains("--raw")
 arguments.removeAll { $0 == "--raw" }
 guard let model, let mode, arguments.count == 1 else { fail(usage) }
@@ -73,7 +75,7 @@ if let boostLists {
     guard let sentences else { fail(usage) }
     try await evaluateBoosting(
         listsFile: boostLists, engine: engine, recordings: wavs.map { ($0.lastPathComponent, try readWav($0)) },
-        sentences: sentences.map(String.init), units: units, showsTexts: showsTexts)
+        sentences: sentences.map(String.init), units: units, isPerfect: isPerfect, showsTexts: showsTexts)
     exit(0)
 }
 
