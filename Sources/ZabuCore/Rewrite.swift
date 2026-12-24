@@ -17,11 +17,11 @@ public enum RewriteMode: String, Codable, Sendable, CaseIterable {
 
     public var name: String {
         switch self {
-        case .prompt: "คำสั่ง AI"
-        case .polite: "สุภาพ"
-        case .casual: "กันเอง"
-        case .formal: "ทางการ"
-        case .translate: "แปลอังกฤษ"
+        case .prompt: L("คำสั่ง AI", "AI prompt")
+        case .polite: L("สุภาพ", "Polite")
+        case .casual: L("กันเอง", "Casual")
+        case .formal: L("ทางการ", "Formal")
+        case .translate: L("แปลอังกฤษ", "To English")
         }
     }
 }

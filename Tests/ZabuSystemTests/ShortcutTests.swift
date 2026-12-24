@@ -4,7 +4,12 @@ import Testing
 import ZabuCore
 @testable import ZabuSystem
 
-@Suite struct ShortcutTests {
+@Suite(.language(.thai)) struct ShortcutTests {
+    @Test(.language(.english)) func theMicKeyHasAnEnglishName() {
+        #expect(Shortcut.name(of: .micKey) == "Mic key (F5)")
+    }
+
+
     @Test func acceptsModifiersAndFunctionKeys() {
         #expect(Shortcut.hotkey(keyCode: UInt16(kVK_Space), modifiers: [.option]) == .combo(keyCode: 49, carbonModifiers: UInt32(optionKey)))
         #expect(Shortcut.hotkey(keyCode: UInt16(kVK_F6), modifiers: [.function]) == .combo(keyCode: UInt32(kVK_F6), carbonModifiers: 0))

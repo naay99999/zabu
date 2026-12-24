@@ -162,7 +162,7 @@ extension TextInserter: TextInserting {}
         if !isActive {
             // Without the speech model there is something more basic to say.
             if purpose == .rewrite, machine.isReady, rewriterStatus(settings().rewriteMode) == .missing {
-                show(settings().rewriteMode == .translate ? "ต้องดาวน์โหลดโมเดลแปลก่อน" : "ต้องดาวน์โหลดโมเดลเรียบเรียงก่อน")
+                show(settings().rewriteMode == .translate ? L("ต้องดาวน์โหลดโมเดลแปลก่อน", "Download the translation model first") : L("ต้องดาวน์โหลดโมเดลเรียบเรียงก่อน", "Download the rewriting model first"))
                 onRewriterMissing?()
                 return
             }
@@ -188,7 +188,7 @@ extension TextInserter: TextInserting {}
     public func interrupted(_ reason: AudioRecorder.Interruption) {
         let wasRecording = isActive
         handle(.stopRequested)
-        if reason == .timeLimit, wasRecording { show("ครบ 5 นาทีแล้ว กำลังเขียนให้") }
+        if reason == .timeLimit, wasRecording { show(L("ครบ 5 นาทีแล้ว กำลังเขียนให้", "That was 5 minutes. Writing it down now.")) }
     }
 
     private func handle(_ event: DictationMachine.Event) {
@@ -205,12 +205,12 @@ extension TextInserter: TextInserting {}
             isRewriting = false
             work?.cancel()
             clearNotice()
-        case .notifyBusy: show("กำลังถอดเสียงอยู่")
+        case .notifyBusy: show(L("กำลังถอดเสียงอยู่", "Still transcribing"))
         case .notifyNotReady:
             switch model {
-            case .loading: show("กำลังโหลดโมเดล")
-            case .failed: show("โหลดโมเดลไม่สำเร็จ เปิดเมนู Zabu เพื่อลองใหม่")
-            case .notLoaded, .loaded: show("ยังตั้งค่าไม่เสร็จ เปิด Zabu จาก menu bar")
+            case .loading: show(L("กำลังโหลดโมเดล", "Loading the model"))
+            case .failed: show(L("โหลดโมเดลไม่สำเร็จ เปิดเมนู Zabu เพื่อลองใหม่", "The model did not load. Try again from the Zabu menu."))
+            case .notLoaded, .loaded: show(L("ยังตั้งค่าไม่เสร็จ เปิด Zabu จาก menu bar", "Setup is not finished. Open Zabu from the menu bar."))
             }
         }
         if !isActive, let late = lateNotice {
@@ -252,7 +252,7 @@ extension TextInserter: TextInserting {}
         if !liveText.isEmpty { liveText = LiveText() }
     }
 
-    private static let microphoneFailed = "เปิดไมโครโฟนไม่ได้ ตรวจสิทธิ์และอุปกรณ์"
+    private static var microphoneFailed: String { L("เปิดไมโครโฟนไม่ได้ ตรวจสิทธิ์และอุปกรณ์", "Could not use the microphone. Check its permission and connection.") }
 
     private func transcribe(_ recording: Result<[Float], any Error>, into target: pid_t?) {
         run += 1
@@ -267,7 +267,7 @@ extension TextInserter: TextInserting {}
             return
         }
         guard AudioSegmenter.hasSpeech(samples) else {
-            work = Task { finish(run, notice: "ไม่ได้ยินเสียงพูด") }
+            work = Task { finish(run, notice: L("ไม่ได้ยินเสียงพูด", "No speech heard")) }
             return
         }
         let started = now()
@@ -283,10 +283,10 @@ extension TextInserter: TextInserting {}
             } catch {
                 guard run == self.run else { return }
                 logger.error("Transcription failed: \(error)")
-                finish(run, notice: "ถอดเสียงไม่สำเร็จ ลองใหม่อีกครั้ง")
+                finish(run, notice: L("ถอดเสียงไม่สำเร็จ ลองใหม่อีกครั้ง", "Could not transcribe. Please try again."))
                 return
             }
-            guard !text.isEmpty else { return finish(run, notice: "ไม่ได้ยินเสียงพูด") }
+            guard !text.isEmpty else { return finish(run, notice: L("ไม่ได้ยินเสียงพูด", "No speech heard")) }
             logger.info("Transcribed \(Double(samples.count) / 16000, format: .fixed(precision: 1)) s of audio in \(self.now() - started, format: .fixed(precision: 3)) s")
 
             var result = Rewritten(text: text)
@@ -306,7 +306,7 @@ extension TextInserter: TextInserting {}
             // The next dictation may start while the clipboard is being restored.
             finish(run, notice: result.notice)
             if case .clipboardOnly = await inserter.insert(result.text, targetPID: target) {
-                let message = ["คัดลอกข้อความไว้แล้ว กด ⌘V เพื่อวาง", result.notice].compactMap(\.self).joined(separator: "\n")
+                let message = [L("คัดลอกข้อความไว้แล้ว กด ⌘V เพื่อวาง", "Copied. Press ⌘V to paste."), result.notice].compactMap(\.self).joined(separator: "\n")
                 if isActive { lateNotice = message } else { show(message) }
             }
         }
@@ -321,9 +321,11 @@ extension TextInserter: TextInserting {}
 
     /// Never fails: whatever goes wrong, the user gets the words they said.
     private func rewritten(_ text: String, mode: RewriteMode, run: Int) async -> Rewritten {
-        let verb = mode == .translate ? "แปล" : "เรียบเรียง"
+        let isTranslating = mode == .translate
         guard RewritePrompt.fits(text, mode: mode) else {
-            return Rewritten(text: text, notice: "ยาวเกินกว่าจะ\(verb)ได้ทัน วางข้อความเดิมให้แล้ว")
+            return Rewritten(text: text, notice: isTranslating
+                ? L("ยาวเกินกว่าจะแปลได้ทัน วางข้อความเดิมให้แล้ว", "Too long to translate in time. Pasted the original text.")
+                : L("ยาวเกินกว่าจะเรียบเรียงได้ทัน วางข้อความเดิมให้แล้ว", "Too long to rewrite in time. Pasted the original text."))
         }
         let started = now()
         isSlow = false
@@ -350,17 +352,21 @@ extension TextInserter: TextInserting {}
             switch RewriteCheck.judge(original: text, result: answer.text, mode: mode) {
             case .good(let result):
                 return Rewritten(
-                    text: result, isRewrite: true, ending: ending, notice: answer.mayKeepCorrection ? "มีการพูดแก้ ตรวจอีกครั้ง" : nil)
+                    text: result, isRewrite: true, ending: ending, notice: answer.mayKeepCorrection ? L("มีการพูดแก้ ตรวจอีกครั้ง", "You corrected yourself. Please check.") : nil)
             case .checkWords(let result, let words):
-                let notice = (answer.mayKeepCorrection ? "มีการพูดแก้ " : "") + "ตรวจอีกครั้ง: "
-                    + words.prefix(4).joined(separator: ", ")
+                let list = words.prefix(4).joined(separator: ", ")
+                let notice = answer.mayKeepCorrection
+                    ? L("มีการพูดแก้ ตรวจอีกครั้ง: \(list)", "You corrected yourself. Please check: \(list)")
+                    : L("ตรวจอีกครั้ง: \(list)", "Please check: \(list)")
                 return Rewritten(text: result, isRewrite: true, ending: ending, notice: notice)
             case .unusable: logger.error("The rewrite was not usable")
             }
         } catch {
             logger.error("Rewriting failed: \(error)")
         }
-        return Rewritten(text: text, notice: "\(verb)ไม่สำเร็จ วางข้อความเดิมให้แล้ว")
+        return Rewritten(text: text, notice: isTranslating
+            ? L("แปลไม่สำเร็จ วางข้อความเดิมให้แล้ว", "Could not translate. Pasted the original text.")
+            : L("เรียบเรียงไม่สำเร็จ วางข้อความเดิมให้แล้ว", "Could not rewrite. Pasted the original text."))
     }
 
     private func finish(_ run: Int, notice: String? = nil) {

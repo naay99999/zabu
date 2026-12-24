@@ -3,7 +3,7 @@ import Testing
 import ZabuCore
 @testable import Zabu
 
-@Suite @MainActor struct CharacterStageTests {
+@Suite(.language(.thai)) @MainActor struct CharacterStageTests {
     private let listening = Presentation(pose: .listening, message: "กำลังฟัง", showsLevel: true)
     private let writing = Presentation(pose: .writing, message: "กำลังเขียน", showsLevel: false)
     private let problem = Presentation(pose: .problem, message: "ไม่ได้ยินเสียงพูด", showsLevel: false)

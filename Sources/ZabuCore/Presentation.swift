@@ -47,15 +47,15 @@ public struct Presentation: Sendable, Equatable {
         }
         if case .rewriting(let mode, let isSlow) = activity {
             return Presentation(
-                pose: .writing, message: mode == .translate ? "กำลังแปล" : "กำลังเรียบเรียง", showsLevel: false,
-                hint: isSlow ? "กด Esc เพื่อยกเลิก" : nil, badge: mode.name)
+                pose: .writing, message: mode == .translate ? L("กำลังแปล", "Translating") : L("กำลังเรียบเรียง", "Rewriting"), showsLevel: false,
+                hint: isSlow ? L("กด Esc เพื่อยกเลิก", "Press Esc to cancel") : nil, badge: mode.name)
         }
         if case .listening(let handsFree) = activity {
-            let message = handsFree ? "แตะ \(keyName) เมื่อพูดจบ" : "กำลังฟัง"
+            let message = handsFree ? L("แตะ \(keyName) เมื่อพูดจบ", "Tap \(keyName) when you are done") : L("กำลังฟัง", "Listening")
             return Presentation(
                 pose: .listening, message: message, showsLevel: true, live: live.isEmpty ? nil : live,
                 hint: handsFree && !live.isEmpty ? message : nil, badge: mode?.name)
         }
-        return Presentation(pose: .writing, message: "กำลังเขียน", showsLevel: false, badge: mode?.name)
+        return Presentation(pose: .writing, message: L("กำลังเขียน", "Writing"), showsLevel: false, badge: mode?.name)
     }
 }

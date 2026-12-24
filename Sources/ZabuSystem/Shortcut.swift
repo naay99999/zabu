@@ -30,7 +30,7 @@ public enum Shortcut {
 
     public static func name(of hotkey: Hotkey) -> String {
         switch hotkey {
-        case .micKey: "ปุ่มไมค์ (F5)"
+        case .micKey: L("ปุ่มไมค์ (F5)", "Mic key (F5)")
         case .optionMicKey: "⌥F5"
         case .fn: "Fn / 🌐"
         case .combo(let keyCode, let modifiers):

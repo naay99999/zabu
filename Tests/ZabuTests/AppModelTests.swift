@@ -15,7 +15,7 @@ import ZabuSystem
     }
 }
 
-@Suite @MainActor struct AppModelTests {
+@Suite(.language(.thai)) @MainActor struct AppModelTests {
     private let folder = FileManager.default.temporaryDirectory.appending(path: "zabu-\(UUID().uuidString)")
     private let login = FakeLoginItem()
 

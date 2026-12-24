@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import ZabuCore
 
-@Suite struct LiveTextTests {
+@Suite(.language(.thai)) struct LiveTextTests {
     @Test func wordsSettleOnceTheyRepeat() {
         var live = LiveText()
         #expect(live.isEmpty)

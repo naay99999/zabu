@@ -94,7 +94,7 @@ private actor FakeRewriter: TextRewriter {
     }
 }
 
-@Suite @MainActor struct DictationControllerTests {
+@Suite(.language(.thai)) @MainActor struct DictationControllerTests {
     private let rewriter = FakeRewriter()
     private let engine = FakeEngine()
     private let recorder = FakeRecorder()
@@ -151,6 +151,14 @@ private actor FakeRewriter: TextRewriter {
         await engine.answer(.success("เอ่อ คอมมิต skype"))
         await c.work?.value
         #expect(inserter.inserted.map(\.text) == ["เอ่อ คอมมิต Stripe"])
+    }
+
+    @Test(.language(.english)) func noticesInEnglish() async {
+        recorder.samples = [Float](repeating: 0, count: 16000)
+        let c = await makeController()
+        hold(c)
+        await c.work?.value
+        #expect(c.status == .notice("No speech heard"))
     }
 
     @Test func silenceNeverReachesEngine() async {
@@ -673,6 +681,15 @@ private actor FakeRewriter: TextRewriter {
         await c.work?.value
         #expect(inserter.inserted.map(\.text) == [answer])
         #expect(c.status == .notice(notice))
+    }
+
+    @Test(.language(.english)) func aFailedTranslationSaysSoInEnglish() async {
+        world.settings.rewriteMode = .translate
+        let c = await makeController()
+        await speakToAI(c)
+        await rewriter.answer(.failure(FakeEngine.Failure()))
+        await c.work?.value
+        #expect(c.status == .notice("Could not translate. Pasted the original text."))
     }
 
     @Test func aFailedTranslationPastesTheThai() async {

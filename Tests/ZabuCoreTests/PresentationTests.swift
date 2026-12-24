@@ -1,7 +1,7 @@
 import Testing
 @testable import ZabuCore
 
-@Suite struct PresentationTests {
+@Suite(.language(.thai)) struct PresentationTests {
     private func on(_ activity: Activity, shows: Bool = true) -> Presentation? {
         Presentation.on(activity, keyName: "F5", showsCharacter: shows)
     }

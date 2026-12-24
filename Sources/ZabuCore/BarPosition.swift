@@ -20,13 +20,13 @@ public struct BarPosition: Sendable, Hashable, Codable {
 
     public var name: String {
         switch (x, y) {
-        case (0, 0): "ซ้ายบน"
-        case (0.5, 0): "กลางบน"
-        case (1, 0): "ขวาบน"
-        case (0, 1): "ซ้ายล่าง"
-        case (0.5, 1): "กลางล่าง"
-        case (1, 1): "ขวาล่าง"
-        default: "กำหนดเอง"
+        case (0, 0): L("ซ้ายบน", "Top left")
+        case (0.5, 0): L("กลางบน", "Top center")
+        case (1, 0): L("ขวาบน", "Top right")
+        case (0, 1): L("ซ้ายล่าง", "Bottom left")
+        case (0.5, 1): L("กลางล่าง", "Bottom center")
+        case (1, 1): L("ขวาล่าง", "Bottom right")
+        default: L("กำหนดเอง", "Custom")
         }
     }
 }
