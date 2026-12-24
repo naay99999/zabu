@@ -301,7 +301,7 @@ extension TextInserter: TextInserting {}
             if !isSecure, !inserter.focusIsSecure() {
                 onEntry?(HistoryEntry(
                     transcript: text, replacements: replacements, rewrite: result.isRewrite ? result.text : nil,
-                    mode: result.isRewrite ? mode : nil))
+                    mode: result.isRewrite ? mode : nil, ending: result.ending))
             }
             // The next dictation may start while the clipboard is being restored.
             finish(run, notice: result.notice)
@@ -315,6 +315,7 @@ extension TextInserter: TextInserting {}
     private struct Rewritten {
         var text: String
         var isRewrite = false
+        var ending: PoliteEnding?
         var notice: String?
     }
 
@@ -349,11 +350,11 @@ extension TextInserter: TextInserting {}
             switch RewriteCheck.judge(original: text, result: answer.text, mode: mode) {
             case .good(let result):
                 return Rewritten(
-                    text: result, isRewrite: true, notice: answer.mayKeepCorrection ? "มีการพูดแก้ ตรวจอีกครั้ง" : nil)
+                    text: result, isRewrite: true, ending: ending, notice: answer.mayKeepCorrection ? "มีการพูดแก้ ตรวจอีกครั้ง" : nil)
             case .checkWords(let result, let words):
                 let notice = (answer.mayKeepCorrection ? "มีการพูดแก้ " : "") + "ตรวจอีกครั้ง: "
                     + words.prefix(4).joined(separator: ", ")
-                return Rewritten(text: result, isRewrite: true, notice: notice)
+                return Rewritten(text: result, isRewrite: true, ending: ending, notice: notice)
             case .unusable: logger.error("The rewrite was not usable")
             }
         } catch {

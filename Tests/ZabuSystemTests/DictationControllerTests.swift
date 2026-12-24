@@ -750,6 +750,7 @@ private actor FakeRewriter: TextRewriter {
         await c.work?.value
         #expect(world.entries.map(\.transcript) == ["แก้ commit"])
         #expect(world.entries.first?.rewrite == "แก้ commit ให้ถูก" && world.entries.first?.mode == .prompt)
+        #expect(world.entries.first?.ending == PoliteEnding.none)
     }
 
     @Test(arguments: [[true, false], [false, true]]) func nothingIsReportedFromAPasswordField(answers: [Bool]) async {

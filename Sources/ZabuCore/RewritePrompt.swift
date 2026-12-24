@@ -16,17 +16,18 @@ public enum RewritePrompt {
     public static func messages(for request: RewriteRequest) -> [ChatMessage] {
         let (mode, ending) = (request.mode, request.ending)
         var messages = [ChatMessage(role: .system, content: rules + "\n" + instruction(for: mode, ending: ending))]
-        for (spoken, written) in examples(for: mode) {
-            messages.append(ChatMessage(role: .user, content: tagged(spoken)))
-            messages.append(ChatMessage(role: .assistant, content: finished(written, ending: ending)))
-        }
         // Small models misread spoken numbers. Times keep their everyday form in messages between people.
         func asRead(_ text: String) -> String {
             tagged(NumberReader.writingDigits(in: text, times: mode == .prompt || mode == .formal))
         }
+        // The last examples weigh most, and the built-in ones show that nothing may be dropped.
         for example in request.examples {
             messages.append(ChatMessage(role: .user, content: asRead(example.spoken)))
             messages.append(ChatMessage(role: .assistant, content: example.written.replacing("<|", with: "< |")))
+        }
+        for (spoken, written) in examples(for: mode) {
+            messages.append(ChatMessage(role: .user, content: tagged(spoken)))
+            messages.append(ChatMessage(role: .assistant, content: finished(written, ending: ending)))
         }
         messages.append(ChatMessage(role: .user, content: asRead(request.text)))
         return messages

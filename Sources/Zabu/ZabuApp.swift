@@ -1,4 +1,5 @@
 import SwiftUI
+import ZabuCore
 import ZabuSystem
 
 @main struct ZabuApp: App {
@@ -59,7 +60,7 @@ import ZabuSystem
 
 /// Plain windows, because a menu bar app has no scene that is always there to open them from.
 @MainActor final class Windows {
-    enum Kind: CaseIterable { case onboarding, settings, correction, history, about }
+    enum Kind: CaseIterable { case onboarding, settings, correction, example, history, about }
 
     private let model: AppModel
     private var open: [Kind: NSWindow] = [:]
@@ -69,8 +70,8 @@ import ZabuSystem
     }
 
     func show(_ kind: Kind) {
-        // The correction window always starts from the latest transcript.
-        if kind == .correction { close(kind) }
+        // These always start from the latest text.
+        if kind == .correction || kind == .example { close(kind) }
         let window = open[kind] ?? make(kind)
         open[kind] = window
         NSApp.activate()
@@ -96,6 +97,10 @@ import ZabuSystem
                 replacements: model.lastEntry?.replacements ?? []) { [weak self] in self?.close(.correction) }
             window = NSWindow(contentViewController: NSHostingController(rootView: view))
             window.title = "แก้ข้อความล่าสุด"
+        case .example:
+            let view = ExampleView(model: model, entry: model.lastEntry ?? HistoryEntry(transcript: "")) { [weak self] in self?.close(.example) }
+            window = NSWindow(contentViewController: NSHostingController(rootView: view))
+            window.title = "แก้ผลของ AI"
         case .history:
             window = NSWindow(contentViewController: NSHostingController(rootView: HistoryView(model: model)))
             window.title = "ประวัติ"

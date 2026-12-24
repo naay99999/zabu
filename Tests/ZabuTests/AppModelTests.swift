@@ -138,6 +138,18 @@ import ZabuSystem
         #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "examples.json").path))
     }
 
+    @Test(arguments: [
+        ("ข ใหม่", nil), ("ข", "ยังไม่ได้แก้อะไร"), (" ข\n", "ยังไม่ได้แก้อะไร"), (" ", "ข้อความว่างใช้เป็นตัวอย่างไม่ได้"),
+        (String(repeating: "ก", count: 501), "ยาวเกิน 500 ตัวอักษร ใช้เป็นตัวอย่างไม่ได้"),
+    ] as [(String, String?)])
+    func saysWhyAResultCannotBeAnExample(edited: String, problem: String?) {
+        #expect(ExampleView.problem(spoken: "ก", result: "ข", edited: edited) == problem)
+    }
+
+    @Test func aLongDictationCannotBeAnExample() {
+        #expect(ExampleView.problem(spoken: String(repeating: "ก", count: 501), result: "ข", edited: "ค") != nil)
+    }
+
     @Test func examplesThatCannotBeSavedAreMentioned() throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         let model = AppModel(folder: folder, loginItem: login)

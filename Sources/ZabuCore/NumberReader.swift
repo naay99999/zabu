@@ -117,6 +117,13 @@ public enum NumberReader {
     }
 
     private static func number(in text: [Unicode.Scalar], at start: Int, boundaries: Set<Int>) -> Mention? {
+        // The half is part of the minutes, so it is only looked at.
+        if let bare = matches("ทุ่ม", text, start), boundaries.contains(start) {
+            let end = ["นึง", "หนึ่ง", "ตรง"].lazy.compactMap { matches($0, text, bare) }.first
+            if end != nil || matches("ครึ่ง", text, bare) != nil {
+                return time([19, 7], spoken: 19, range: start..<(end ?? bare), text, boundaries: boundaries)
+            }
+        }
         for (name, hours, hour) in namedTimes {
             if let end = matches(name, text, start) {
                 return time(hours, spoken: hour, range: start..<end, text, boundaries: boundaries)

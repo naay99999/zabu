@@ -4,6 +4,7 @@ import ZabuSystem
 
 struct AISettings: View {
     let model: AppModel
+    @State private var asksToForget = false
 
     var body: some View {
         let isTranslating = model.settings.rewriteMode == .translate
@@ -56,12 +57,46 @@ struct AISettings: View {
                 }
                 .disabled(model.settings.rewriteMode != .polite)
             }
+            Section("ตัวอย่างที่ซาบูจำ") {
+                if model.examplesNotSaved {
+                    Label("บันทึกไม่สำเร็จ ตรวจพื้นที่ว่างในเครื่อง", systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                }
+                if model.examplesAreSetAside {
+                    Label("ไฟล์ตัวอย่างเดิมเสียหาย ซาบูแยกเก็บไว้ กด “ลบทั้งหมด” เพื่อลบไฟล์นั้น", systemImage: "exclamationmark.triangle")
+                }
+                if model.examples.isEmpty { Text("ยังไม่มี แก้ผลของ AI ได้จากปุ่มดินสอในประวัติ").foregroundStyle(.secondary) }
+                ForEach(RewriteMode.allCases, id: \.self) { mode in
+                    ForEach(model.examples.filter { $0.mode == mode }) { example in
+                        HStack(alignment: .firstTextBaseline) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(mode.name).font(.caption).foregroundStyle(.secondary)
+                                Text(example.written).lineLimit(2)
+                                Text("จาก “\(example.spoken)”").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            Spacer()
+                            Button("ลบตัวอย่าง", systemImage: "trash") { model.forgetExample(example.id) }
+                                .labelStyle(.iconOnly).buttonStyle(.borderless).help("ลบตัวอย่าง")
+                        }
+                    }
+                }
+                if !model.examples.isEmpty || model.examplesAreSetAside {
+                    Button("ลบทั้งหมด…", role: .destructive) { asksToForget = true }
+                }
+                Text("เก็บ 3 ตัวอย่างล่าสุดของแต่ละโหมดไว้ในเครื่องนี้ ไม่ได้ train โมเดล โหมดแปลอังกฤษไม่ใช้ตัวอย่าง เพราะทดลองแล้วแปลแย่ลง")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Section {
                 Text("AI อาจเข้าใจผิดได้ ถ้าตัวเลขหรือคำอังกฤษไม่ตรงกับที่พูด ซาบูจะเตือน ข้อความเดิมดูได้ในประวัติ")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
+        .confirmationDialog("ลบตัวอย่างทั้งหมดไหม", isPresented: $asksToForget) {
+            Button("ลบทั้งหมด", role: .destructive) { model.forgetAllExamples() }
+            Button("ยกเลิก", role: .cancel) {}
+        } message: {
+            Text("กู้คืนไม่ได้")
+        }
     }
 }
 

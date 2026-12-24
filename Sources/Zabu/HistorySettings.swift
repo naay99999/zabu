@@ -52,7 +52,8 @@ struct HistorySettings: View {
             Button("ลบทั้งหมด", role: .destructive) { model.deleteAllHistory() }
             Button("ยกเลิก", role: .cancel) {}
         } message: {
-            Text("กู้คืนไม่ได้")
+            Text(model.examples.isEmpty
+                ? "กู้คืนไม่ได้" : "กู้คืนไม่ได้ ตัวอย่างที่ซาบูจำไว้ยังอยู่ ลบได้ในแท็บปุ่ม AI")
         }
     }
 }

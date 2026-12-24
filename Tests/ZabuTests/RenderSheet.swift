@@ -68,6 +68,12 @@ import ZabuCore
         try photograph(sized(AISettings(model: used)), "h1-ai")
         try photograph(sized(ModelsSettings(model: used)), "h2-models")
         let translating = try model("translating") { $0.rewriteMode = .translate }
+        let ai = HistoryEntry(transcript: "เออ บอกพี่เขาว่างานเสร็จแล้วนะ", rewrite: "งานเสร็จเรียบร้อยแล้ว", mode: .polite)
+        try photograph(ExampleView(model: used, entry: ai) {}, "e1-example-unchanged")
+        try photograph(ExampleView(model: used, entry: ai, edited: "งานเสร็จแล้วนะพี่") {}, "e2-example")
+        used.remember(RewriteExample(mode: .prompt, spoken: "เอ่อ ช่วยแก้หน้า login หน่อย", written: "แก้หน้า login"))
+        used.remember(RewriteExample(mode: .polite, spoken: "งานเสร็จแล้วนะ", written: "งานเสร็จแล้วนะพี่"))
+        try photograph(AISettings(model: used).frame(width: 580, height: 1100), "e3-ai-examples")
         try photograph(AISettings(model: translating).frame(width: 580, height: 900), "h9-translating")
         try photograph(sized(HistorySettings(model: used)), "h3-history-settings")
         try photograph(sized(HistoryView(model: used)), "h4-history")

@@ -12,8 +12,8 @@ public enum RewriteMode: String, Codable, Sendable, CaseIterable {
     public var isExperimental: Bool { !Self.passed.contains(self) }
     private static let passed: Set<RewriteMode> = []
 
-    /// Gets better with results the user corrected. Decided by the measurements in `Tests/RewriteCases`.
-    public var learnsFromExamples: Bool { true }
+    /// Whether results the user corrected are shown to the model. Decided by the measurements in `Tests/RewriteCases`.
+    public var learnsFromExamples: Bool { self != .translate }
 
     public var name: String {
         switch self {

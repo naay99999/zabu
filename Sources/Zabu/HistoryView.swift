@@ -5,6 +5,7 @@ struct HistoryView: View {
     let model: AppModel
     @State private var query: String
     @State private var teaching: HistoryEntry?
+    @State private var correcting: HistoryEntry?
 
     init(model: AppModel, query: String = "") {
         self.model = model
@@ -37,7 +38,9 @@ struct HistoryView: View {
                     ForEach(days(entries), id: \.day) { group in
                         Section(group.title) {
                             ForEach(group.entries) { entry in
-                                HistoryRow(entry: entry, teach: { teaching = entry }, delete: { model.delete(entry.id) })
+                                HistoryRow(
+                                    entry: entry, teach: { teaching = entry }, correct: { correcting = entry },
+                                    delete: { model.delete(entry.id) })
                             }
                         }
                     }
@@ -49,6 +52,7 @@ struct HistoryView: View {
         .sheet(item: $teaching) { entry in
             CorrectionView(model: model, original: entry.transcript, replacements: entry.replacements) { teaching = nil }
         }
+        .sheet(item: $correcting) { entry in ExampleView(model: model, entry: entry) { correcting = nil } }
     }
 
     private var emptyMessage: String {
@@ -76,6 +80,7 @@ struct HistoryView: View {
 private struct HistoryRow: View {
     let entry: HistoryEntry
     let teach: () -> Void
+    let correct: () -> Void
     let delete: () -> Void
     @State private var showsOriginal = false
 
@@ -88,7 +93,12 @@ private struct HistoryRow: View {
                 }
                 Spacer()
                 Button("คัดลอก", systemImage: "doc.on.doc") { copy(entry.text) }.help("คัดลอก")
-                Button("แก้แล้วสอนซาบู", systemImage: "pencil", action: teach).help("แก้แล้วสอนซาบู")
+                if entry.corrections.contains(.result) {
+                    Menu("แก้แล้วสอนซาบู", systemImage: "pencil") { corrections }
+                        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help("แก้แล้วสอนซาบู")
+                } else {
+                    Button("แก้แล้วสอนซาบู", systemImage: "pencil", action: teach).help("แก้แล้วสอนซาบู")
+                }
                 Button("ลบ", systemImage: "trash", action: delete).help("ลบ")
             }
             .font(.caption).labelStyle(.iconOnly).buttonStyle(.borderless)
@@ -108,10 +118,15 @@ private struct HistoryRow: View {
         .contextMenu {
             Button("คัดลอก") { copy(entry.text) }
             if entry.rewrite != nil { Button("คัดลอกต้นฉบับ") { copy(entry.transcript) } }
-            Button("แก้แล้วสอนซาบู…", action: teach)
+            corrections
             Divider()
             Button("ลบ", role: .destructive, action: delete)
         }
+    }
+
+    @ViewBuilder private var corrections: some View {
+        Button("แก้คำที่ฟังผิด…", action: teach)
+        if entry.corrections.contains(.result) { Button("แก้ผลของ AI…", action: correct) }
     }
 
     private func copy(_ text: String) {

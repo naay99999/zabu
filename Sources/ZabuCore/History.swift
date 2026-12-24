@@ -12,13 +12,26 @@ public struct HistoryEntry: Codable, Sendable, Equatable, Identifiable {
     /// What was pasted instead, when the AI key was used.
     public var rewrite: String?
     public var mode: RewriteMode?
+    /// The ending that was chosen for the polite mode.
+    public var ending: PoliteEnding?
 
     /// What the user got.
     public var text: String { rewrite ?? transcript }
 
+    public enum Correctable: Sendable {
+        /// Words that were heard wrong.
+        case words
+        /// What the AI made of them.
+        case result
+    }
+    /// What the user can teach with this entry.
+    public var corrections: [Correctable] {
+        rewrite != nil && mode?.learnsFromExamples == true ? [.words, .result] : [.words]
+    }
+
     public init(
         id: UUID = UUID(), date: Date = Date(), transcript: String, replacements: [Correction] = [],
-        rewrite: String? = nil, mode: RewriteMode? = nil
+        rewrite: String? = nil, mode: RewriteMode? = nil, ending: PoliteEnding? = nil
     ) {
         self.id = id
         self.date = date
@@ -26,6 +39,7 @@ public struct HistoryEntry: Codable, Sendable, Equatable, Identifiable {
         self.replacements = replacements
         self.rewrite = rewrite
         self.mode = mode
+        self.ending = ending
     }
 
     public init(from decoder: any Decoder) throws {
@@ -37,6 +51,7 @@ public struct HistoryEntry: Codable, Sendable, Equatable, Identifiable {
         rewrite = try c.decodeIfPresent(String.self, forKey: .rewrite)
         // A newer version may have modes this one does not know.
         mode = try? c.decodeIfPresent(RewriteMode.self, forKey: .mode)
+        ending = try? c.decodeIfPresent(PoliteEnding.self, forKey: .ending)
     }
 }
 

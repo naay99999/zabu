@@ -142,4 +142,20 @@ import Testing
         #expect(decoded.map(\.text) == ["ข", "ค"])
         #expect(decoded[0].mode == nil)
     }
+
+    @Test func whatCanBeCorrected() {
+        #expect(HistoryEntry(transcript: "ก").corrections == [.words])
+        #expect(HistoryEntry(transcript: "ก", rewrite: "ข", mode: .polite).corrections == [.words, .result])
+        // Examples make translations worse.
+        #expect(HistoryEntry(transcript: "ก", rewrite: "b", mode: .translate).corrections == [.words])
+        #expect(HistoryEntry(transcript: "ก", rewrite: "ข").corrections == [.words])
+    }
+
+    @Test func remembersTheEndingAndReadsOlderEntries() throws {
+        let entry = HistoryEntry(transcript: "ก", rewrite: "ข", mode: .polite, ending: .kha)
+        #expect(try JSONDecoder().decode(HistoryEntry.self, from: JSONEncoder().encode(entry)).ending == .kha)
+        let older = try JSONEncoder().encode(HistoryEntry(transcript: "ก"))
+        #expect(!String(decoding: older, as: UTF8.self).contains("ending"))
+        #expect(try JSONDecoder().decode(HistoryEntry.self, from: older).ending == nil)
+    }
 }

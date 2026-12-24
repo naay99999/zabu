@@ -20,6 +20,7 @@ struct MenuContent: View {
             Text("ถ้ายังไม่ได้ ให้ลบแล้วดาวน์โหลดใหม่ในหน้าตั้งค่า แท็บโมเดล")
         }
         if model.settingsNotSaved { Text(SettingsProblem.text) }
+        if model.examplesNotSaved { Text("บันทึกตัวอย่างไม่สำเร็จ ตรวจพื้นที่ว่างในเครื่อง") }
         if model.historyNotSaved { Text("บันทึกประวัติไม่สำเร็จ ตรวจพื้นที่ว่างในเครื่อง") }
         if model.historyIsSetAside { Text("อ่านประวัติเดิมไม่ได้ ดูในหน้าตั้งค่า แท็บประวัติ") }
         if !model.isSetUp {
@@ -33,7 +34,10 @@ struct MenuContent: View {
                 NSPasteboard.general.setString(text, forType: .string)
             }
             if !model.settings.keepsHistory {
-                Button("แก้ข้อความล่าสุด…") { windows.show(.correction) }
+                Button("แก้คำที่ฟังผิด…") { windows.show(.correction) }
+                if model.lastEntry?.corrections.contains(.result) == true {
+                    Button("แก้ผลของ AI…") { windows.show(.example) }
+                }
             }
             Divider()
         }
