@@ -5,6 +5,7 @@ import Testing
     @Test(arguments: [
         "วันจันทร์ เอ้ย วันอังคาร", "สองอัน ไม่ใช่สิ สามอัน", "เดี๋ยวๆ เอาเป็นสีน้ำเงิน", "ส่งให้นก พูดผิด ส่งให้แนน",
         "ส่งวันจันทร์เอ้ยวันอังคาร", "กาแฟ ไม่เอาดีกว่า ชาเขียว",
+        "ไว้ใน folder utils เดี๋ยวนะ ไม่ใช่ เอาไว้ใน folder helpers", "ชั้นสอง เดี๋ยว ไม่ใช่ ชั้นสาม",
     ])
     func noticesWhatWasTakenBack(text: String) {
         #expect(SpokenCorrection.isIn(text))

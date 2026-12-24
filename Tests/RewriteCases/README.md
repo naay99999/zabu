@@ -48,3 +48,26 @@ The long cases took 16, 65 and 124 seconds in `prompt` mode for 969, 2,735 and 4
 character. The app therefore does not rewrite texts over 2,000 characters. The other modes were not measured on them.
 
 These held cases have now been seen. A changed prompt needs new ones.
+
+# Translation test set
+
+`translate.json`: 24 `tune`, 36 `held` and 3 `long` cases, all made up for this project. They were written before the first
+measurement. The prompts were changed with `tune` and with the corrections of `cases.json`, which had been seen before.
+
+Run: `zabu-eval --rewrite Tests/RewriteCases/translate.json --model <Typhoon folder> --translator <ChindaMT folder> --mode translate --split tune`
+
+## What counts as wrong
+
+The rules for rewriting above hold here too. A translation is also **wrong** when
+
+- the subject or the tense is wrong in a way that changes what is asked or what happened,
+- a day or a time is off, or
+- a technical term, file name or name in the code was translated or changed.
+
+It is not wrong when Thai leaves something open, such as the subject, and the translation picks a likely reading. Stiff
+English, a polite "please" and a changed capital letter are style.
+
+## Passing
+
+At most 3 wrong of the 36 held cases, no answers, and a median of at most 2 seconds for texts of up to 100 characters with the
+model loaded. A text in which the speaker takes something back goes through Typhoon first. Its time is reported separately.

@@ -32,12 +32,14 @@ func evaluateRewriting(casesFile: String, model: String, translator: String?, sp
         _ = try await rewriter.rewrite(RewriteRequest(text: "ทดสอบ", mode: mode, ending: .khrap))
         for test in cases {
             var result = ""
+            // As in the app. The other modes were measured without it.
+            let spoken = mode == .translate ? FillerFilter.apply(to: test.text) : test.text
             // The next text would not wait for this switch either.
             try await rewriter.prepare(for: mode)
             let time = try await clock.measure {
-                do { result = try await rewriter.rewrite(RewriteRequest(text: test.text, mode: mode, ending: .khrap)).text } catch RewriteError.tooLong {}
+                do { result = try await rewriter.rewrite(RewriteRequest(text: spoken, mode: mode, ending: .khrap)).text } catch RewriteError.tooLong {}
             }
-            if mode == .translate, SpokenCorrection.isIn(test.text) { detours.append(time / .seconds(1)) }
+            if mode == .translate, SpokenCorrection.isIn(spoken) { detours.append(time / .seconds(1)) }
             else if test.text.count <= 100 || split == "long" { times.append(time / .seconds(1)) }
             var notes = test.problems(in: result)
             if !notes.isEmpty { flagged += 1 }
