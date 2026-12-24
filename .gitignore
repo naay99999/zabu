@@ -1,10 +1,37 @@
+# Builds
 .build/
 build/
-local/
-.DS_Store
-.superpowers/
+.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.dmg
 __pycache__/
-# Tools of whoever works on it
+*.pyc
+.venv/
+
+# Models, recordings and results of a developer's Mac
+local/
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p8
+*.p12
+*.mobileprovision
+
+# macOS and editors
+.DS_Store
+.vscode/
+.idea/
+*.swp
+
+# Tools of whoever works on it, and the plans they write
 .agents/
 .claude/
+.superpowers/
+docs/superpowers/
 skills-lock.json
