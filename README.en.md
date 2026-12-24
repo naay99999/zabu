@@ -6,6 +6,8 @@
 
 Speak Thai mixed with English and get text at the cursor of any app on your Mac. Everything runs on the Mac. Free and open source.
 
+<p align="center"><img src="docs/images/bar.png" width="460" alt="The bar of Zabu with Thai and English text while you talk"></p>
+
 > Status: experimental 0.1.0 ([what is in it](CHANGELOG.md))
 
 ## Using it
@@ -17,6 +19,8 @@ Speak Thai mixed with English and get text at the cursor of any app on your Mac.
 - Choose Fn or another key in the settings
 
 Zabu writes developer terms the usual way (คอมมิต → commit), drops filler words and remembers words you correct in the **History** window. It never presses Enter, so you always get to read before you send.
+
+<p align="center"><img src="docs/images/correction-en.png" width="400" alt="Correcting บาส to branch, and Zabu offers to remember it"></p>
 
 It also **listens for** the words you taught it and for developer terms, with a second small model that comes with the app. In a [test](Tests/BoostCases/README.md) with 10 real sentences, the terms it got right rose from 29 to 34 out of 44, for about 0.03 seconds more. It listens for up to 150 words. You can turn it off in the settings, under Words.
 
@@ -102,40 +106,13 @@ While Zabu is open, the mic key acts as F18, so it does not start Dictation or S
 - It is made for Thai mixed with English, not for English alone or other languages
 - It translates only from Thai to English, and can get days, times and numbers wrong
 
-## Development
-
-```bash
-swift test --build-system native
-swift run --build-system native -c release zabu-eval <folder of 16 kHz mono wav files> --model <model folder>
-```
-
-Tests that need the real models and recordings skip themselves without a `local/` folder.
-
 ## Contributing
 
 Bug reports, words and code are all welcome.
 
-- **Report a problem or suggest something:** open an [issue](https://github.com/naay99999/zabu/issues) with the version of Zabu, the version of macOS, your Mac, the app you were typing in and the steps that cause it. Issues are public, so leave out private texts and recordings
-- **Add developer terms:** edit [`dev-vocabulary.json`](Sources/ZabuCore/Resources/dev-vocabulary.json). The right spelling goes in `term`, and what Zabu hears instead in `aliases`. Avoid aliases that are everyday Thai words
-- **Change the code:** for something big, open an issue first
-
-How to send code
-
-1. Fork the repo and make a branch from `main`
-2. Make the change, with tests for it
-3. Make sure `swift test --build-system native` passes
-4. Write commit messages in English as [Conventional Commits](https://www.conventionalcommits.org/), such as `fix: keep a dragged bar position`
-5. Open a pull request that says what changes, why, and how you tested it
-
-What has to stay true
-
-- Sound and texts never leave the Mac, and there is no telemetry
-- Every text on screen is in both languages: `L("ไทย", "English")`
-- A change to a prompt of the AI key comes with results from the [test](Tests/RewriteCases/README.md)
-- After changing a package, run `scripts/third-party-licenses.sh`
-- `README.md` and `README.en.md` say the same
-
-What you contribute is published under [MIT](LICENSE), like the rest of the project.
+- **Report a problem, a misheard word or an idea:** open an [issue](https://github.com/naay99999/zabu/issues/new/choose)
+- **Send code or add words:** read [CONTRIBUTING.md](CONTRIBUTING.md#english)
+- **Report a vulnerability:** do it privately, as [SECURITY.md](SECURITY.md#english) says
 
 ## Licences
 

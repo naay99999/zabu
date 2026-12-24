@@ -1,0 +1,23 @@
+name: ศัพท์ที่ฟังผิด / Misheard word
+description: ศัพท์ dev ที่ Zabu เขียนผิด / A developer term Zabu gets wrong
+labels: [enhancement]
+body:
+  - type: input
+    id: term
+    attributes:
+      label: คำที่ถูก / Right spelling
+      placeholder: branch
+    validations:
+      required: true
+  - type: input
+    id: heard
+    attributes:
+      label: Zabu เขียนว่า / What Zabu writes
+      placeholder: แบรนช์, บรานช์
+    validations:
+      required: true
+  - type: input
+    id: sentence
+    attributes:
+      label: ประโยคตัวอย่าง / Example sentence
+      description: อย่าใส่ข้อความที่เป็นความลับ / Leave out private texts

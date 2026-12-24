@@ -1,0 +1,16 @@
+name: เสนอไอเดีย / Feature request
+description: สิ่งที่อยากให้ Zabu ทำได้ / Something Zabu could do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: ตอนนี้ติดปัญหาอะไร / What is the problem
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: อยากให้เป็นอย่างไร / What you would like
+    validations:
+      required: true

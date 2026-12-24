@@ -1,0 +1,59 @@
+name: แจ้งปัญหา / Bug report
+description: Zabu ทำงานไม่ถูกต้อง / Something in Zabu does not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issue เป็นสาธารณะ อย่าใส่ข้อความหรือเสียงที่เป็นความลับ
+        Issues are public. Leave out private texts and recordings.
+  - type: textarea
+    id: what
+    attributes:
+      label: เกิดอะไรขึ้น / What happened
+      description: บอกด้วยว่าควรเป็นอย่างไร / Also say what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: ขั้นตอนที่ทำให้เกิด / Steps that cause it
+      placeholder: |
+        1.
+        2.
+    validations:
+      required: true
+  - type: input
+    id: zabu
+    attributes:
+      label: รุ่นของ Zabu / Zabu version
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: รุ่นของ macOS / macOS version
+      placeholder: "15.6"
+    validations:
+      required: true
+  - type: input
+    id: mac
+    attributes:
+      label: รุ่นของ Mac / Mac model
+      placeholder: MacBook Air M3, 16 GB
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: แอปที่กำลังพิมพ์อยู่ / App you were typing in
+      placeholder: VS Code
+  - type: dropdown
+    id: install
+    attributes:
+      label: ติดตั้งจาก / Installed from
+      options:
+        - Homebrew
+        - .dmg
+        - Build เอง / Built from source

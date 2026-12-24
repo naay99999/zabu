@@ -1,0 +1,9 @@
+version: 2
+updates:
+  # Swift packages are left out: a new MLX also needs scripts/fetch-metallib.sh to match.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: chore
