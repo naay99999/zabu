@@ -23,6 +23,15 @@ import Testing
         #expect(try judge(1, "สร้าง branch ใหม่แล้ว push ขึ้นกิ๊ฟฮับ") == .otherWords)
         #expect(try judge(6, "แก้ test ที่พังแล้ว merge เข้าโปรดักชัน") == .otherWords)
     }
+    /// Reading aloud adds words. They belong to neither the term nor the mishearing.
+    @Test func extraWordsBesideATargetAreNotOffered() throws {
+        #expect(try judge(4, "รัน test ให้ผ่านก่อนแล้วค่อย push ครับ") == .otherWords)
+        #expect(try judge(4, "รัน test ให้ผ่านก่อนแล้วค่อย push.") == .otherWords)
+        #expect(try judge(1, "สร้าง branch ใหม่แล้วก็ push ขึ้น GitHub") == .otherWords)
+        #expect(try judge(1, "สร้าง branch อันใหม่แล้ว push ขึ้น GitHub") == .otherWords)
+        #expect(try judge(4, "รัน test ให้ผ่านก่อนแล้วค่อยพุธนะครับ") == .misheard([.init(heard: "พุธ", wanted: "push")]))
+        #expect(try judge(1, "สร้าง branch ใหม่แล้วก็พุธขึ้น GitHub") == .misheard([.init(heard: "พุธ", wanted: "push")]))
+    }
     @Test(arguments: [
         "วันนี้อากาศดีมากเลยอยากไปเที่ยวทะเล", "", " ",
         "สร้างใหม่แล้ว push ขึ้น GitHub",
@@ -66,5 +75,16 @@ import Testing
                 #expect(text.filter { $0 != " " } == sentence.text.filter { $0 != " " })
             }
         }
+    }
+
+    /// Except in the fourth one, where nothing is left that says the talk is about code.
+    @Test(arguments: [1, 2, 3, 5, 6]) func bothTargetsMisheardAreStillFixed(number: Int) throws {
+        let ordinary = ["branch": "บ้าน", "push": "พุธ", "merge": "เมา", "test": "เท"], dev = try DevVocabulary.load()
+        let sentence = PracticeSentence.all[number - 1]
+        let heard = ordinary.reduce(sentence.text) { $0.replacing($1.key, with: $1.value) }.filter { $0 != " " }
+        var settings = UserSettings()
+        for (term, word) in ordinary { settings.learn(Correction(heard: word, wanted: term)) }
+        let text = Vocabulary(user: settings.vocabulary, builtIn: dev, disabledBuiltIn: []).apply(to: heard)
+        #expect(text.filter { $0 != " " } == sentence.text.filter { $0 != " " })
     }
 }

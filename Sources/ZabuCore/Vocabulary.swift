@@ -73,18 +73,31 @@ public struct Vocabulary: Sendable {
     /// Also reports what was heard for every term it wrote, so a correction can be traced back to the model's words.
     public func replacing(in text: String) -> (text: String, replacements: [Correction]) {
         guard !text.isEmpty else { return (text, []) }
+        var (text, replacements) = replacing(in: text, rules: rules.filter { !$0.needsContext }, places: [:])
+        // The terms written so far tell what the talk is about, and each of these words may tell it for the next.
+        let ordinary = rules.filter(\.needsContext), all = ordinary.map { String(String.UnicodeScalarView($0.alias)) }
+        let branches = zip(ordinary, all).filter { $0.0.term?.lowercased() == "branch" }.map(\.1)
+        for _ in ordinary {
+            var places: [String: Set<Int>] = [:]
+            for (rule, heard) in zip(ordinary, all) {
+                places[heard] = CodeContext.positions(of: heard, for: rule.term ?? "", in: text, branches: branches)
+            }
+            guard places.values.contains(where: { !$0.isEmpty }) else { break }
+            let result = replacing(in: text, rules: rules.filter { $0.needsContext || $0.term == nil }, places: places)
+            guard !result.replacements.isEmpty else { break }
+            text = result.text
+            replacements += result.replacements
+        }
+        return (text, replacements)
+    }
+
+    private func replacing(in text: String, rules: [Rule], places: [String: Set<Int>]) -> (text: String, replacements: [Correction]) {
         var replacements: [Correction] = []
         let source = Array(text.unicodeScalars)
         let folded = Self.folded(text)
         let boundaries = Set(ThaiText.wordBoundaries(in: text).map {
             text.unicodeScalars.distance(from: text.startIndex, to: $0)
         })
-
-        var places: [String: Set<Int>] = [:]
-        for rule in rules where rule.needsContext {
-            let heard = String(String.UnicodeScalarView(rule.alias))
-            places[heard] = CodeContext.positions(of: heard, for: rule.term ?? "", in: text)
-        }
 
         var output = String.UnicodeScalarView()
         var position = 0

@@ -56,4 +56,33 @@ import Testing
         #expect(CodeContext.scope(heard: "บ้าน", term: "Baan") == .everywhereThoughOrdinary)
         #expect(CodeContext.scope(heard: "skype", term: "Stripe") == .everywhere)
     }
+
+    /// What push, merge, test and branch may also be heard as, in sentences developers say.
+    @Test(arguments: [
+        "ช่วยพูดเรื่อง bug ให้ทีมฟังหน่อย", "เดี๋ยวค่อยพูดเรื่อง release", "แก้ bug ก่อนแล้วค่อยพูด", "CPU พุ่งขึ้นหลัง deploy",
+        "push แล้วมาเข้าประชุมด้วย", "เดี๋ยวค่อยมาแก้ bug", "push แล้วมาโค้ดต่อ", "เดี๋ยวค่อยพุธบ่าย deploy",
+        "แก้ bug เสร็จแล้ววันพุธขึ้นบ้านใหม่", "พรุ่งนี้มาเจอกันที่ร้าน", "push แล้วมาเจอกันที่ร้าน", "ไปบ้านเรา",
+        "เป็น best practice ของ code", "แก้ text field ในหน้า login", "เขียน text ลง log ของ production",
+    ])
+    func ordinaryDeveloperTalkStays(text: String) throws {
+        let user = [
+            VocabularyEntry(term: "push", aliases: ["พูด", "พุ่ง", "พุธ"]), VocabularyEntry(term: "merge", aliases: ["มา", "มาเจอ"]),
+            VocabularyEntry(term: "test", aliases: ["best", "text"]), VocabularyEntry(term: "branch", aliases: ["บ้าน", "บ้านเรา"]),
+        ]
+        #expect(try applied(text, user: user) == applied(text, user: []))
+    }
+    @Test func phrasesAndEnglishWordsNeedContextToo() throws {
+        for (heard, term) in [("มาเจอ", "merge"), ("บ้านเรา", "branch"), ("best", "test"), ("Text", "test")] {
+            #expect(CodeContext.scope(heard: heard, term: term) == .aboutCode, "\(heard)")
+        }
+        for heard in ["บ๊าน", "แบรน", "บรานช์"] { #expect(CodeContext.scope(heard: heard, term: "branch") == .everywhere, "\(heard)") }
+        #expect(CodeContext.scope(heard: "เมิด", term: "merge") == .everywhere)
+        #expect(try applied("รัน Text ให้ผ่านก่อน deploy", user: [.init(term: "test", aliases: ["text"])]) == "รัน test ให้ผ่านก่อน deploy")
+    }
+    /// One taught word can be the sign that the next one is about code.
+    @Test func taughtWordsHelpEachOther() throws {
+        let user = [VocabularyEntry(term: "branch", aliases: ["บ้าน"]), VocabularyEntry(term: "merge", aliases: ["เมิด"]), VocabularyEntry(term: "push", aliases: ["พุธ"])]
+        #expect(try applied("ลบบ้านเก่าหลังเมิด", user: user) == "ลบ branch เก่าหลัง merge")
+        #expect(try applied("แก้ bug เสร็จแล้วพุธขึ้นบ้านนี้", user: user) == "แก้ bug เสร็จแล้ว push ขึ้น branch นี้")
+    }
 }

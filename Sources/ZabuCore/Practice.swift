@@ -33,13 +33,17 @@ public struct PracticeSentence: Sendable, Equatable {
     /// `replacements` are what the vocabulary changed in the transcript, and `dev` the bundled terms.
     public func judge(transcript: String, replacements: [Correction], dev: [VocabularyEntry]) -> PracticeResult {
         guard let (words, difference) = heardTargets(in: transcript), difference <= Self.mostDifferent else { return .tryAgain }
-        var corrections: [Correction] = [], isUnclear = false
-        for (heard, target) in zip(words, targets) {
+        var corrections: [Correction] = [], isUnclear = false, hasMore = false
+        for (said, target) in zip(words, targets) {
+            let heard = said.map(Self.withoutParticles)
             guard let heard, !heard.isEmpty, heard.unicodeScalars.count <= Self.longestWord else {
                 isUnclear = true
                 continue
             }
-            if heard.lowercased() == target { continue }
+            if Self.contains(target, in: heard) {
+                hasMore = hasMore || said?.lowercased() != target
+                continue
+            }
             let found = UserSettings.asHeard(Correction(heard: heard, wanted: target), replacements: replacements)
             if ([heard] + found.map(\.heard)).contains(where: { Self.isAnother($0, than: target, in: dev) }) {
                 isUnclear = true
@@ -51,13 +55,33 @@ public struct PracticeSentence: Sendable, Equatable {
         let clear = corrections.filter { one in !corrections.contains { $0.heard == one.heard && $0.wanted != one.wanted } }
         if !clear.isEmpty { return .misheard(clear) }
         if isUnclear || !corrections.isEmpty { return .tryAgain }
-        return difference > 0 ? .otherWords : .correct
+        return difference > 0 || hasMore ? .otherWords : .correct
     }
 
     /// Learning a word that belongs to another term would break that one.
     private static func isAnother(_ heard: String, than target: String, in dev: [VocabularyEntry]) -> Bool {
         dev.contains { entry in
             entry.term.lowercased() != target && ([entry.term] + entry.aliases).contains { $0.lowercased() == heard.lowercased() }
+        }
+    }
+
+    /// As a word of its own.
+    private static func contains(_ target: String, in heard: String) -> Bool {
+        heard.lowercased().split { !($0.isASCII && ($0.isLetter || $0.isNumber)) }.contains(Substring(target))
+    }
+
+    /// Words people add around a term while reading aloud.
+    private static func withoutParticles(_ heard: String) -> String {
+        var heard = heard.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+        while true {
+            if let end = ["ครับ", "ค่ะ", "คะ", "นะ", "เลย"].first(where: { heard.hasSuffix($0) && heard != $0 }) {
+                heard.removeLast(end.count)
+            } else if heard.hasPrefix("ก็"), heard != "ก็" {
+                heard.removeFirst("ก็".count)
+            } else {
+                return heard
+            }
+            heard = heard.trimmingCharacters(in: .whitespaces)
         }
     }
 
