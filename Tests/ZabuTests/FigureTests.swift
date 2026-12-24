@@ -12,6 +12,17 @@ import ZabuSystem
     private func bitmap(_ image: NSImage) throws -> NSBitmapImageRep {
         NSBitmapImageRep(cgImage: try #require(image.cgImage(forProposedRect: nil, context: nil, hints: nil)))
     }
+    /// Does not depend on the screen of the Mac that runs the test.
+    private func bitmap(_ image: NSImage, scale: CGFloat) throws -> NSBitmapImageRep {
+        let rep = try #require(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(image.size.width * scale), pixelsHigh: Int(image.size.height * scale),
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        image.draw(in: NSRect(x: 0, y: 0, width: rep.pixelsWide, height: rep.pixelsHigh))
+        return rep
+    }
     private func edgeIsClear(_ b: NSBitmapImageRep) -> Bool {
         let clear = { (x: Int, y: Int) in (b.colorAt(x: x, y: y)?.alphaComponent ?? 0) < 0.02 }
         return (0..<b.pixelsWide).allSatisfy { clear($0, 0) && clear($0, b.pixelsHigh - 1) }
@@ -33,7 +44,8 @@ import ZabuSystem
         let icons = [DictationController.Status.ready, .listening, .transcribing, .notice("x")].map(MenuBarIcon.image)
         #expect(icons.allSatisfy { $0.isTemplate && $0.size.height == 20 && $0.size.width > 24 })
         #expect(Set(try icons.map { pixels(try bitmap($0)) }).count == 4)
-        #expect(try icons.allSatisfy { edgeIsClear(try bitmap($0)) })
+        // At 1x, a soft pixel at the edge would look the same as a shape that is cut off.
+        #expect(try icons.allSatisfy { edgeIsClear(try bitmap($0, scale: 4)) })
     }
     @Test func waitingAndProblemStatesShareIcons() throws {
         func same(_ a: DictationController.Status, _ b: DictationController.Status) throws -> Bool {
