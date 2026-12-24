@@ -324,8 +324,8 @@ extension TextInserter: TextInserting {}
         let isTranslating = mode == .translate
         guard RewritePrompt.fits(text, mode: mode) else {
             return Rewritten(text: text, notice: isTranslating
-                ? L("ยาวเกินกว่าจะแปลได้ทัน วางข้อความเดิมให้แล้ว", "Too long to translate in time. Pasted the original text.")
-                : L("ยาวเกินกว่าจะเรียบเรียงได้ทัน วางข้อความเดิมให้แล้ว", "Too long to rewrite in time. Pasted the original text."))
+                ? L("ยาวเกินกว่าจะแปลได้ทัน วางข้อความเดิมให้แล้ว", "Too long to translate. Kept the original.")
+                : L("ยาวเกินกว่าจะเรียบเรียงได้ทัน วางข้อความเดิมให้แล้ว", "Too long to rewrite. Kept the original."))
         }
         let started = now()
         isSlow = false
@@ -365,8 +365,8 @@ extension TextInserter: TextInserting {}
             logger.error("Rewriting failed: \(error)")
         }
         return Rewritten(text: text, notice: isTranslating
-            ? L("แปลไม่สำเร็จ วางข้อความเดิมให้แล้ว", "Could not translate. Pasted the original text.")
-            : L("เรียบเรียงไม่สำเร็จ วางข้อความเดิมให้แล้ว", "Could not rewrite. Pasted the original text."))
+            ? L("แปลไม่สำเร็จ วางข้อความเดิมให้แล้ว", "Could not translate. Kept the original.")
+            : L("เรียบเรียงไม่สำเร็จ วางข้อความเดิมให้แล้ว", "Could not rewrite. Kept the original."))
     }
 
     private func finish(_ run: Int, notice: String? = nil) {

@@ -54,9 +54,9 @@ struct SampleBar: View {
     var body: some View {
         HStack(spacing: 10) {
             ZabuHead(.greeting).frame(height: 38)
-            Text("ลากซาบูไปวางที่ที่ชอบ").font(.system(size: 14, weight: .medium))
-            Button("ยกเลิก", action: cancel)
-            Button("วางตรงนี้", action: done).buttonStyle(.borderedProminent)
+            Text(L("ลากซาบูไปวางที่ที่ชอบ", "Drag Zabu to where you like")).font(.system(size: 14, weight: .medium))
+            Button(L("ยกเลิก", "Cancel"), action: cancel)
+            Button(L("วางตรงนี้", "Place here"), action: done).buttonStyle(.borderedProminent)
         }
         .padding(EdgeInsets(top: 7, leading: 10, bottom: 7, trailing: 14))
         .frame(minHeight: 52)

@@ -12,23 +12,23 @@ struct AISettings: View {
         Form {
             Section {
                 ZabuBanner(.writing) {
-                    Text("พูดตามสบาย เดี๋ยวซาบูเรียบเรียงหรือแปลให้").font(.headline)
-                    Text("กดปุ่ม AI แทนปุ่มพูดปกติ ทุกอย่างทำในเครื่องนี้").foregroundStyle(.secondary)
+                    Text(L("พูดตามสบาย เดี๋ยวซาบูเรียบเรียงหรือแปลให้", "Talk freely. Zabu tidies it up or translates it.")).font(.headline)
+                    Text(L("กดปุ่ม AI แทนปุ่มพูดปกติ ทุกอย่างทำในเครื่องนี้", "Press the AI key instead of the usual one. Everything stays on this Mac.")).foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 6)
                 if downloads.status != .ready {
-                    LabeledContent(isTranslating ? "ต้องมีโมเดลแปลก่อน" : "ต้องมีโมเดลเรียบเรียงก่อน") {
+                    LabeledContent(isTranslating ? L("ต้องมีโมเดลแปลก่อน", "Needs the translation model") : L("ต้องมีโมเดลเรียบเรียงก่อน", "Needs the rewriting model")) {
                         ModelDownloadView(downloads: downloads)
                     }
                 } else if isTranslating, model.rewriting.status != .ready {
-                    LabeledContent("มีโมเดลเรียบเรียงด้วยจะแปลประโยคที่พูดแก้ได้ถูกขึ้น") {
+                    LabeledContent(L("มีโมเดลเรียบเรียงด้วยจะแปลประโยคที่พูดแก้ได้ถูกขึ้น", "With the rewriting model, sentences you corrected while talking translate better")) {
                         ModelDownloadView(downloads: model.rewriting)
                     }
                 }
             }
-            Section("ปุ่ม AI") { AIKeyPicker(model: model) }
-            Section("โหมด") {
-                Picker("โหมด", selection: Binding(
+            Section(L("ปุ่ม AI", "AI key")) { AIKeyPicker(model: model) }
+            Section(L("โหมด", "Mode")) {
+                Picker(L("โหมด", "Mode"), selection: Binding(
                     get: { model.settings.rewriteMode }, set: { mode in model.update { $0.rewriteMode = mode } })
                 ) {
                     ForEach(RewriteMode.allCases, id: \.self) { mode in
@@ -36,7 +36,7 @@ struct AISettings: View {
                             HStack(spacing: 6) {
                                 Text(mode.name)
                                 if mode.isExperimental {
-                                    Text("ทดลอง").font(.caption2).padding(.horizontal, 5).padding(.vertical, 1)
+                                    Text(L("ทดลอง", "Experimental")).font(.caption2).padding(.horizontal, 5).padding(.vertical, 1)
                                         .background(.quaternary, in: .capsule)
                                 }
                             }
@@ -47,55 +47,55 @@ struct AISettings: View {
                     }
                 }
                 .pickerStyle(.radioGroup).labelsHidden()
-                Text("จากที่พูดว่า “เออ ส่งงานวันจันทร์ เอ้ย วันอังคารนะ”").font(.caption).foregroundStyle(.secondary)
-                Picker("ลงท้ายประโยคในโหมดสุภาพ", selection: Binding(
+                Text(L("จากที่พูดว่า “เออ ส่งงานวันจันทร์ เอ้ย วันอังคารนะ”", "When you say “เออ ส่งงานวันจันทร์ เอ้ย วันอังคารนะ”")).font(.caption).foregroundStyle(.secondary)
+                Picker(L("ลงท้ายประโยคในโหมดสุภาพ", "Sentence ending in Polite mode"), selection: Binding(
                     get: { model.settings.politeEnding }, set: { ending in model.update { $0.politeEnding = ending } })
                 ) {
-                    Text("ไม่ใส่").tag(PoliteEnding.none)
+                    Text(L("ไม่ใส่", "None")).tag(PoliteEnding.none)
                     Text("ครับ").tag(PoliteEnding.khrap)
                     Text("ค่ะ").tag(PoliteEnding.kha)
                 }
                 .disabled(model.settings.rewriteMode != .polite)
             }
-            Section("ตัวอย่างที่ซาบูจำ") {
+            Section(L("ตัวอย่างที่ซาบูจำ", "Examples Zabu remembers")) {
                 if model.examplesNotSaved {
-                    Label("บันทึกไม่สำเร็จ ตรวจพื้นที่ว่างในเครื่อง", systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                    Label(L("บันทึกไม่สำเร็จ ตรวจพื้นที่ว่างในเครื่อง", "Could not save. Check the free space on this Mac."), systemImage: "exclamationmark.triangle").foregroundStyle(.red)
                 }
                 if model.examplesAreSetAside {
-                    Label("ไฟล์ตัวอย่างเดิมเสียหาย ซาบูแยกเก็บไว้ กด “ลบทั้งหมด” เพื่อลบไฟล์นั้น", systemImage: "exclamationmark.triangle")
+                    Label(L("ไฟล์ตัวอย่างเดิมเสียหาย ซาบูแยกเก็บไว้ กด “ลบทั้งหมด” เพื่อลบไฟล์นั้น", "The old examples file is damaged. Zabu set it aside. “Delete all” removes it."), systemImage: "exclamationmark.triangle")
                 }
-                if model.examples.isEmpty { Text("ยังไม่มี แก้ผลของ AI ได้จากปุ่มดินสอในประวัติ").foregroundStyle(.secondary) }
+                if model.examples.isEmpty { Text(L("ยังไม่มี แก้ผลของ AI ได้จากปุ่มดินสอในประวัติ", "None yet. Correct an AI result with the pencil in the history.")).foregroundStyle(.secondary) }
                 ForEach(RewriteMode.allCases, id: \.self) { mode in
                     ForEach(model.examples.filter { $0.mode == mode }) { example in
                         HStack(alignment: .firstTextBaseline) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(mode.name).font(.caption).foregroundStyle(.secondary)
                                 Text(example.written).lineLimit(2)
-                                Text("จาก “\(example.spoken)”").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                Text(L("จาก “\(example.spoken)”", "From “\(example.spoken)”")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                             }
                             Spacer()
-                            Button("ลบตัวอย่าง", systemImage: "trash") { model.forgetExample(example.id) }
-                                .labelStyle(.iconOnly).buttonStyle(.borderless).help("ลบตัวอย่าง")
+                            Button(L("ลบตัวอย่าง", "Delete example"), systemImage: "trash") { model.forgetExample(example.id) }
+                                .labelStyle(.iconOnly).buttonStyle(.borderless).help(L("ลบตัวอย่าง", "Delete example"))
                         }
                     }
                 }
                 if !model.examples.isEmpty || model.examplesAreSetAside {
-                    Button("ลบทั้งหมด…", role: .destructive) { asksToForget = true }
+                    Button(L("ลบทั้งหมด…", "Delete all…"), role: .destructive) { asksToForget = true }
                 }
-                Text("เก็บ 3 ตัวอย่างล่าสุดของแต่ละโหมดไว้ในเครื่องนี้ ไม่ได้ train โมเดล ถ้ายาวรวมกันเกิน 1,000 ตัวอักษรจะใช้เฉพาะอันใหม่ โหมดแปลอังกฤษไม่ใช้ตัวอย่าง เพราะทดลองแล้วแปลแย่ลง")
+                Text(L("เก็บ 3 ตัวอย่างล่าสุดของแต่ละโหมดไว้ในเครื่องนี้ ไม่ได้ train โมเดล ถ้ายาวรวมกันเกิน 1,000 ตัวอักษรจะใช้เฉพาะอันใหม่ โหมดแปลอังกฤษไม่ใช้ตัวอย่าง เพราะทดลองแล้วแปลแย่ลง", "Keeps the 3 latest examples of each mode on this Mac. The model is not trained. Past 1,000 characters in total, only the newer ones are used. To English uses none, because they made translations worse in tests."))
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {
-                Text("AI อาจเข้าใจผิดได้ ถ้าตัวเลขหรือคำอังกฤษไม่ตรงกับที่พูด ซาบูจะเตือน ข้อความเดิมดูได้ในประวัติ")
+                Text(L("AI อาจเข้าใจผิดได้ ถ้าตัวเลขหรือคำอังกฤษไม่ตรงกับที่พูด ซาบูจะเตือน ข้อความเดิมดูได้ในประวัติ", "AI can get things wrong. Zabu warns you when numbers or English words differ from what you said. The original text is in the history."))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
-        .confirmationDialog("ลบตัวอย่างทั้งหมดไหม", isPresented: $asksToForget) {
-            Button("ลบทั้งหมด", role: .destructive) { model.forgetAllExamples() }
-            Button("ยกเลิก", role: .cancel) {}
+        .confirmationDialog(L("ลบตัวอย่างทั้งหมดไหม", "Delete all examples?"), isPresented: $asksToForget) {
+            Button(L("ลบทั้งหมด", "Delete all"), role: .destructive) { model.forgetAllExamples() }
+            Button(L("ยกเลิก", "Cancel"), role: .cancel) {}
         } message: {
-            Text("กู้คืนไม่ได้")
+            Text(L("กู้คืนไม่ได้", "This cannot be undone."))
         }
     }
 }

@@ -8,48 +8,50 @@ struct MenuContent: View {
 
     var body: some View {
         let status = model.controller.status
-        Text(status == .rewriting && model.controller.activeMode == .translate ? "กำลังแปล" : status.label)
+        Text(status == .rewriting && model.controller.activeMode == .translate ? L("กำลังแปล", "Translating") : status.label)
         if model.controller.status == .ready, model.hotkeyIsActive {
-            Text("กด \(Shortcut.name(of: model.settings.hotkey)) ค้างแล้วพูด หรือแตะเพื่อพูดยาว")
+            let key = Shortcut.name(of: model.settings.hotkey)
+            Text(L("กด \(key) ค้างแล้วพูด หรือแตะเพื่อพูดยาว", "Hold \(key) and talk, or tap for longer dictation"))
             if model.aiHotkeyIsActive, model.downloads(for: model.settings.rewriteMode).status == .ready {
-                Text("กด \(Shortcut.name(of: model.settings.aiHotkey)) \(model.settings.rewriteMode == .translate ? "เพื่อแปลเป็นอังกฤษ" : "เพื่อให้ AI เรียบเรียง")")
+                let aiKey = Shortcut.name(of: model.settings.aiHotkey)
+                Text(model.settings.rewriteMode == .translate ? L("กด \(aiKey) เพื่อแปลเป็นอังกฤษ", "Press \(aiKey) to translate to English") : L("กด \(aiKey) เพื่อให้ AI เรียบเรียง", "Press \(aiKey) to have AI rewrite it"))
             }
         }
         if model.controller.loadFailed {
-            Button("ลองโหลดโมเดลอีกครั้ง") { Task { await model.loadSpeech() } }
-            Text("ถ้ายังไม่ได้ ให้ลบแล้วดาวน์โหลดใหม่ในหน้าตั้งค่า แท็บโมเดล")
+            Button(L("ลองโหลดโมเดลอีกครั้ง", "Try loading the model again")) { Task { await model.loadSpeech() } }
+            Text(L("ถ้ายังไม่ได้ ให้ลบแล้วดาวน์โหลดใหม่ในหน้าตั้งค่า แท็บโมเดล", "If that does not help, delete it and download it again in Settings, Models"))
         }
         if model.settingsNotSaved { Text(SettingsProblem.text) }
-        if model.examplesNotSaved { Text("บันทึกตัวอย่างไม่สำเร็จ ตรวจพื้นที่ว่างในเครื่อง") }
-        if model.historyNotSaved { Text("บันทึกประวัติไม่สำเร็จ ตรวจพื้นที่ว่างในเครื่อง") }
-        if model.historyIsSetAside { Text("อ่านประวัติเดิมไม่ได้ ดูในหน้าตั้งค่า แท็บประวัติ") }
+        if model.examplesNotSaved { Text(L("บันทึกตัวอย่างไม่สำเร็จ ตรวจพื้นที่ว่างในเครื่อง", "Could not save the examples. Check the free space on this Mac.")) }
+        if model.historyNotSaved { Text(L("บันทึกประวัติไม่สำเร็จ ตรวจพื้นที่ว่างในเครื่อง", "Could not save the history. Check the free space on this Mac.")) }
+        if model.historyIsSetAside { Text(L("อ่านประวัติเดิมไม่ได้ ดูในหน้าตั้งค่า แท็บประวัติ", "The old history is unreadable. See Settings, History.")) }
         if !model.isSetUp {
-            Button("ตั้งค่าให้เสร็จ…") { windows.show(.onboarding) }
+            Button(L("ตั้งค่าให้เสร็จ…", "Finish setup…")) { windows.show(.onboarding) }
         }
         Divider()
         if let text = model.lastEntry?.text {
             Text(text.count > 40 ? text.prefix(40) + "…" : text)
-            Button("คัดลอกข้อความล่าสุด") {
+            Button(L("คัดลอกข้อความล่าสุด", "Copy latest text")) {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(text, forType: .string)
             }
             if !model.settings.keepsHistory {
-                Button("แก้คำที่ฟังผิด…") { windows.show(.correction) }
+                Button(L("แก้คำที่ฟังผิด…", "Correct misheard words…")) { windows.show(.correction) }
                 if model.lastEntry?.corrections.contains(.result) == true {
-                    Button("แก้ผลของ AI…") { windows.show(.example) }
+                    Button(L("แก้ผลของ AI…", "Correct the AI result…")) { windows.show(.example) }
                 }
             }
             Divider()
         }
-        Picker("โหมด AI", selection: Binding(
+        Picker(L("โหมด AI", "AI mode"), selection: Binding(
             get: { model.settings.rewriteMode }, set: { mode in model.update { $0.rewriteMode = mode } })
         ) {
-            ForEach(RewriteMode.allCases, id: \.self) { Text($0.name + ($0.isExperimental ? " (ทดลอง)" : "")).tag($0) }
+            ForEach(RewriteMode.allCases, id: \.self) { Text($0.name + ($0.isExperimental ? L(" (ทดลอง)", " (experimental)") : "")).tag($0) }
         }
         .pickerStyle(.menu)
-        Button("ประวัติ…") { windows.show(.history) }.keyboardShortcut("y")
-        Button("ตั้งค่า…") { windows.show(.settings) }.keyboardShortcut(",")
-        Button("เกี่ยวกับ Zabu") { windows.show(.about) }
-        Button("ออกจาก Zabu") { NSApp.terminate(nil) }.keyboardShortcut("q")
+        Button(L("ประวัติ…", "History…")) { windows.show(.history) }.keyboardShortcut("y")
+        Button(L("ตั้งค่า…", "Settings…")) { windows.show(.settings) }.keyboardShortcut(",")
+        Button(L("เกี่ยวกับ Zabu", "About Zabu")) { windows.show(.about) }
+        Button(L("ออกจาก Zabu", "Quit Zabu")) { NSApp.terminate(nil) }.keyboardShortcut("q")
     }
 }

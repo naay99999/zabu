@@ -261,7 +261,7 @@ import ZabuSystem
 
     func chooseAIKey(_ hotkey: Hotkey) {
         guard hotkey != settings.hotkey else {
-            aiHotkeyProblem = "ปุ่มนี้ใช้พูดอยู่แล้ว"
+            aiHotkeyProblem = L("ปุ่มนี้ใช้พูดอยู่แล้ว", "This key is already used for dictation")
             return
         }
         let previous = settings.aiHotkey
@@ -297,10 +297,10 @@ import ZabuSystem
 
     private static func describe(_ error: any Error) -> String {
         switch error {
-        case KeyRemap.Failure.conflict: "มีแอปอื่นเปลี่ยนการทำงานของปุ่มไมค์ไว้แล้ว เลือกปุ่มอื่นแทน"
-        case HotkeyError.accessibilityRequired: "ปุ่ม Fn ต้องได้รับสิทธิ์ Accessibility ก่อน"
-        case HotkeyError.unavailable: "ปุ่มนี้ถูกแอปอื่นใช้อยู่ เลือกปุ่มอื่นแทน"
-        default: "ตั้งปุ่มนี้ไม่ได้ เลือกปุ่มอื่นแทน"
+        case KeyRemap.Failure.conflict: L("มีแอปอื่นเปลี่ยนการทำงานของปุ่มไมค์ไว้แล้ว เลือกปุ่มอื่นแทน", "Another app has changed the mic key. Choose a different key.")
+        case HotkeyError.accessibilityRequired: L("ปุ่ม Fn ต้องได้รับสิทธิ์ Accessibility ก่อน", "The Fn key needs the Accessibility permission first")
+        case HotkeyError.unavailable: L("ปุ่มนี้ถูกแอปอื่นใช้อยู่ เลือกปุ่มอื่นแทน", "Another app uses this key. Choose a different one.")
+        default: L("ตั้งปุ่มนี้ไม่ได้ เลือกปุ่มอื่นแทน", "This key cannot be used. Choose a different one.")
         }
     }
 

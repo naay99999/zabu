@@ -87,27 +87,27 @@ import ZabuSystem
         switch kind {
         case .onboarding:
             window = NSWindow(contentViewController: NSHostingController(rootView: OnboardingView(model: model) { [weak self] in self?.close(.onboarding) }))
-            window.title = "เริ่มใช้ Zabu"
+            window.title = L("เริ่มใช้ Zabu", "Welcome to Zabu")
         case .settings:
             window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model) { [weak self] in self?.show(.history) }))
-            window.title = "ตั้งค่า Zabu"
+            window.title = L("ตั้งค่า Zabu", "Zabu Settings")
         case .correction:
             let view = CorrectionView(
                 model: model, original: model.lastEntry?.transcript ?? "",
                 replacements: model.lastEntry?.replacements ?? []) { [weak self] in self?.close(.correction) }
             window = NSWindow(contentViewController: NSHostingController(rootView: view))
-            window.title = "แก้ข้อความล่าสุด"
+            window.title = L("แก้ข้อความล่าสุด", "Correct the Latest Text")
         case .example:
             let view = ExampleView(model: model, entry: model.lastEntry ?? HistoryEntry(transcript: "")) { [weak self] in self?.close(.example) }
             window = NSWindow(contentViewController: NSHostingController(rootView: view))
-            window.title = "แก้ผลของ AI"
+            window.title = L("แก้ผลของ AI", "Correct the AI Result")
         case .history:
             window = NSWindow(contentViewController: NSHostingController(rootView: HistoryView(model: model)))
-            window.title = "ประวัติ"
+            window.title = L("ประวัติ", "History")
             window.setContentSize(NSSize(width: 560, height: 560))
         case .about:
             window = NSWindow(contentViewController: NSHostingController(rootView: AboutView().frame(width: 460)))
-            window.title = "เกี่ยวกับ Zabu"
+            window.title = L("เกี่ยวกับ Zabu", "About Zabu")
         }
         window.styleMask = kind == .history ? [.titled, .closable, .miniaturizable, .resizable] : [.titled, .closable]
         window.isReleasedWhenClosed = false
@@ -119,13 +119,13 @@ import ZabuSystem
 extension DictationController.Status {
     var label: String {
         switch self {
-        case .needsSetup: "ยังตั้งค่าไม่เสร็จ"
-        case .loadingModel: "กำลังโหลดโมเดล ครั้งแรกอาจใช้ราว 15 วินาที"
-        case .loadFailed: "โหลดโมเดลไม่สำเร็จ"
-        case .ready: "พร้อม"
-        case .listening: "กำลังฟัง"
-        case .transcribing: "กำลังถอดเสียง"
-        case .rewriting: "กำลังเรียบเรียง"
+        case .needsSetup: L("ยังตั้งค่าไม่เสร็จ", "Setup is not finished")
+        case .loadingModel: L("กำลังโหลดโมเดล ครั้งแรกอาจใช้ราว 15 วินาที", "Loading the model. The first time may take 15 seconds.")
+        case .loadFailed: L("โหลดโมเดลไม่สำเร็จ", "The model did not load")
+        case .ready: L("พร้อม", "Ready")
+        case .listening: L("กำลังฟัง", "Listening")
+        case .transcribing: L("กำลังถอดเสียง", "Transcribing")
+        case .rewriting: L("กำลังเรียบเรียง", "Rewriting")
         case .notice(let message): message
         }
     }

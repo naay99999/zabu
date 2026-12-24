@@ -21,76 +21,77 @@ struct SettingsView: View {
 
     private var tabs: some View {
         TabView(selection: $model.settingsTab) {
-            GeneralSettings(model: model).tabItem { Label("ทั่วไป", systemImage: "gearshape") }.tag(AppModel.SettingsTab.general)
-            AISettings(model: model).tabItem { Label("ปุ่ม AI", systemImage: "sparkles") }.tag(AppModel.SettingsTab.ai)
-            VocabularySettings(model: model).tabItem { Label("ศัพท์", systemImage: "character.book.closed") }
+            GeneralSettings(model: model).tabItem { Label(L("ทั่วไป", "General"), systemImage: "gearshape") }.tag(AppModel.SettingsTab.general)
+            AISettings(model: model).tabItem { Label(L("ปุ่ม AI", "AI Key"), systemImage: "sparkles") }.tag(AppModel.SettingsTab.ai)
+            VocabularySettings(model: model).tabItem { Label(L("ศัพท์", "Words"), systemImage: "character.book.closed") }
                 .tag(AppModel.SettingsTab.words)
-            ModelsSettings(model: model).tabItem { Label("โมเดล", systemImage: "internaldrive") }
+            ModelsSettings(model: model).tabItem { Label(L("โมเดล", "Models"), systemImage: "internaldrive") }
                 .tag(AppModel.SettingsTab.models)
             HistorySettings(model: model, openHistory: openHistory)
-                .tabItem { Label("ประวัติ", systemImage: "clock.arrow.circlepath") }.tag(AppModel.SettingsTab.history)
+                .tabItem { Label(L("ประวัติ", "History"), systemImage: "clock.arrow.circlepath") }.tag(AppModel.SettingsTab.history)
         }
     }
 }
 
 struct SettingsProblem: View {
-    static let text = "บันทึกไม่สำเร็จ การเปลี่ยนล่าสุดจะหายเมื่อปิดแอป ตรวจพื้นที่ว่างในเครื่อง"
+    static var text: String { L("บันทึกไม่สำเร็จ การเปลี่ยนล่าสุดจะหายเมื่อปิดแอป ตรวจพื้นที่ว่างในเครื่อง", "Could not save. The latest change will be lost when Zabu quits. Check the free space on this Mac.") }
 
     var body: some View {
         Label(Self.text, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.red)
     }
 }
 
-private struct GeneralSettings: View {
+struct GeneralSettings: View {
     let model: AppModel
 
     var body: some View {
         Form {
-            Section("ปุ่มลัด") { HotkeyPicker(model: model) }
-            Section("ซาบู") {
+            Section(L("ปุ่มลัด", "Key")) { HotkeyPicker(model: model) }
+            Section(L("ซาบู", "Zabu")) {
                 Toggle(isOn: Binding(
                     get: { model.settings.showsCharacter }, set: { on in model.update { $0.showsCharacter = on } })
                 ) {
-                    Text("แสดงซาบูตอนฟัง")
-                    Text("การแจ้งปัญหายังขึ้นเสมอ แม้ปิดซาบูไว้")
+                    Text(L("แสดงซาบูตอนฟัง", "Show Zabu while listening"))
+                    Text(L("การแจ้งปัญหายังขึ้นเสมอ แม้ปิดซาบูไว้", "Problems are always shown, even with Zabu hidden"))
                 }
                 LabeledContent {
                     VStack(alignment: .trailing, spacing: 8) {
                         PositionGrid(position: model.settings.barPosition) { position in
                             model.update { $0.barPosition = position }
                         }
-                        Button("ลากวางเอง…") { model.pickBarPosition() }
+                        Button(L("ลากวางเอง…", "Place by hand…")) { model.pickBarPosition() }
                     }
                 } label: {
-                    Text("ตำแหน่งบนจอ")
+                    Text(L("ตำแหน่งบนจอ", "Position on screen"))
                     Text(model.settings.barPosition.name)
                 }
                 Toggle(isOn: Binding(
                     get: { model.settings.showsLiveText }, set: { on in model.update { $0.showsLiveText = on } })
                 ) {
-                    Text("ข้อความสดระหว่างพูด")
-                    Text("เป็นฉบับร่าง ข้อความที่วางจริงแม่นกว่า")
+                    Text(L("ข้อความสดระหว่างพูด", "Live text while talking"))
+                    Text(L("เป็นฉบับร่าง ข้อความที่วางจริงแม่นกว่า", "A draft. The pasted text is more accurate."))
                 }
                 .disabled(!model.settings.showsCharacter)
-                Toggle("ขยับตามเสียง", isOn: Binding(
+                Toggle(L("ขยับตามเสียง", "Move with your voice"), isOn: Binding(
                     get: { model.settings.movesWithVoice }, set: { on in model.update { $0.movesWithVoice = on } }))
                 .disabled(!model.settings.showsCharacter)
             }
-            Section("การเปิดแอป") {
-                Toggle("เปิด Zabu เมื่อเข้าเครื่อง", isOn: Binding(
+            LanguagePicker(canReopen: !model.controller.isActive)
+            Section(L("การเปิดแอป", "Startup")) {
+                Toggle(L("เปิด Zabu เมื่อเข้าเครื่อง", "Open Zabu at login"), isOn: Binding(
                     get: { model.loginItemStatus != .off }, set: { model.setOpensAtLogin($0) }))
                 if model.loginItemStatus == .needsApproval {
-                    LabeledContent("macOS ปิดไว้ ต้องอนุญาตใน Login Items") {
-                        Button("เปิด System Settings…") { SystemLoginItem.openSystemSettings() }
+                    LabeledContent(L("macOS ปิดไว้ ต้องอนุญาตใน Login Items", "Turned off by macOS. Allow it in Login Items.")) {
+                        Button(L("เปิด System Settings…", "Open System Settings…")) { SystemLoginItem.openSystemSettings() }
                     }
                 }
                 if model.loginItemFailed {
-                    Label("เปลี่ยนไม่สำเร็จ ลองย้าย Zabu ไปไว้ใน Applications", systemImage: "exclamationmark.triangle")
+                    Label(L("เปลี่ยนไม่สำเร็จ ลองย้าย Zabu ไปไว้ใน Applications", "Could not change it. Try moving Zabu to Applications."), systemImage: "exclamationmark.triangle")
                         .font(.caption).foregroundStyle(.red)
                 }
             }
-            Section("ข้อความ") {
-                Toggle("ตัดคำติดปาก (เอ่อ อืม เอิ่ม)", isOn: Binding(
+            Section(L("ข้อความ", "Text")) {
+                Toggle(L("ตัดคำติดปาก (เอ่อ อืม เอิ่ม)", "Remove filler words (เอ่อ อืม เอิ่ม)"), isOn: Binding(
                     get: { model.settings.removeFillers }, set: { on in model.update { $0.removeFillers = on } }))
             }
         }
@@ -112,8 +113,8 @@ struct VocabularySettings: View {
         Form {
             Section {
                 ZabuBanner(.greeting) {
-                    Text(count == 0 ? "ซาบูยังไม่รู้จักคำของคุณ" : "ซาบูจำคำของคุณได้ \(count) คำแล้ว").font(.headline)
-                    Text("แก้คำที่ผิดในหน้าต่างประวัติ หรือเพิ่มเองด้านล่าง").foregroundStyle(.secondary)
+                    Text(count == 0 ? L("ซาบูยังไม่รู้จักคำของคุณ", "Zabu does not know your words yet") : L("ซาบูจำคำของคุณได้ \(count) คำแล้ว", "Words Zabu learned from you: \(count)")).font(.headline)
+                    Text(L("แก้คำที่ผิดในหน้าต่างประวัติ หรือเพิ่มเองด้านล่าง", "Correct words in the history window, or add them below")).foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 6)
             }
@@ -121,20 +122,20 @@ struct VocabularySettings: View {
                 Toggle(isOn: Binding(
                     get: { model.settings.boostsWords }, set: { on in model.update { $0.boostsWords = on } })
                 ) {
-                    Text("ตั้งใจฟังศัพท์ในรายการนี้")
-                    Text("ได้ยินคำที่คุณสอนและศัพท์ dev แม่นขึ้น ใช้เวลาเพิ่มไม่ถึง 0.1 วินาที")
+                    Text(L("ตั้งใจฟังศัพท์ในรายการนี้", "Listen for the words in this list"))
+                    Text(L("ได้ยินคำที่คุณสอนและศัพท์ dev แม่นขึ้น ใช้เวลาเพิ่มไม่ถึง 0.1 วินาที", "Hears words you taught and developer terms better. Adds less than 0.1 seconds."))
                 }
                 if model.settings.boostsWords, model.settings.wordsLeftOut(dev: model.devVocabulary) > 0 {
-                    Text("ตั้งใจฟังได้ \(WordList.limit) คำ เริ่มจากคำที่คุณสอนล่าสุด คำที่เหลือยังถูกแก้ให้ตามปกติ")
+                    Text(L("ตั้งใจฟังได้ \(WordList.limit) คำ เริ่มจากคำที่คุณสอนล่าสุด คำที่เหลือยังถูกแก้ให้ตามปกติ", "Zabu listens for up to \(WordList.limit) words, newest first. The others are still corrected as usual."))
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
-            Section("ศัพท์ของฉัน") {
+            Section(L("ศัพท์ของฉัน", "My words")) {
                 ForEach(model.settings.vocabulary) { entry in
                     LabeledContent(entry.term) {
                         HStack {
                             Text(entry.aliases.joined(separator: ", ")).foregroundStyle(.secondary)
-                            Button("ลบ \(entry.term)", systemImage: "trash") {
+                            Button(L("ลบ \(entry.term)", "Delete \(entry.term)"), systemImage: "trash") {
                                 model.update { $0.vocabulary.removeAll { $0.term == entry.term } }
                             }
                             .labelStyle(.iconOnly).buttonStyle(.borderless)
@@ -142,15 +143,15 @@ struct VocabularySettings: View {
                     }
                 }
                 HStack {
-                    TextField("อยากได้", text: $term, prompt: Text("Stripe"))
-                    TextField("ที่มักได้", text: $aliases, prompt: Text("skype, สไตร"))
-                    Button("เพิ่ม", action: add)
+                    TextField(L("อยากได้", "Wanted"), text: $term, prompt: Text("Stripe"))
+                    TextField(L("ที่มักได้", "Often heard as"), text: $aliases, prompt: Text("skype, สไตร"))
+                    Button(L("เพิ่ม", "Add"), action: add)
                         .disabled(term.trimmingCharacters(in: .whitespaces).isEmpty || newAliases.isEmpty)
                 }
                 .labelsHidden()
             }
-            Section("ศัพท์ dev ที่มีมาให้") {
-                Toggle("ใช้ชุดศัพท์ dev", isOn: Binding(
+            Section(L("ศัพท์ dev ที่มีมาให้", "Built-in developer terms")) {
+                Toggle(L("ใช้ชุดศัพท์ dev", "Use developer terms"), isOn: Binding(
                     get: { model.settings.useDevVocabulary }, set: { on in model.update { $0.useDevVocabulary = on } }))
                 if model.settings.useDevVocabulary {
                     ForEach(model.devVocabulary) { entry in
@@ -189,25 +190,25 @@ struct AboutView: View {
                 ZabuHead(.ready).frame(height: 64)
                 VStack(alignment: .leading) {
                     Text("Zabu").font(.title.bold())
-                    Text("ยิ่งใช้ ยิ่งรู้ใจ").foregroundStyle(.secondary)
+                    Text(L("ยิ่งใช้ ยิ่งรู้ใจ", "Knows you better every day")).foregroundStyle(.secondary)
                 }
             }
-            Text("แปลงเสียงพูดเป็นข้อความบนเครื่องของคุณ โค้ดใช้สัญญาอนุญาต MIT")
+            Text(L("แปลงเสียงพูดเป็นข้อความบนเครื่องของคุณ โค้ดใช้สัญญาอนุญาต MIT", "Turns speech into text on your Mac. The code is under the MIT license."))
             Divider()
-            Text("โมเดลเสียง").font(.headline)
-            Text("VISAI OpenSpeech โดย VISAI AI แปลงเป็น Core ML โดย tawankri ใช้สัญญาอนุญาต CC BY-SA 4.0 Zabu ใช้ไฟล์โมเดลโดยไม่ได้แก้ไข และรวมค่าสถิติเสียง (mel mean/std) จากโมเดลไว้ในแอป")
-            Link("โมเดลต้นฉบับ", destination: URL(string: "https://huggingface.co/VISAI-AI/visai-openspeech-offline-flash-preview")!)
-            Link("ไฟล์ Core ML", destination: URL(string: "https://huggingface.co/tawankri/visai-openspeech-flash-coreml")!)
+            Text(L("โมเดลเสียง", "Speech models")).font(.headline)
+            Text(L("VISAI OpenSpeech โดย VISAI AI แปลงเป็น Core ML โดย tawankri ใช้สัญญาอนุญาต CC BY-SA 4.0 Zabu ใช้ไฟล์โมเดลโดยไม่ได้แก้ไข และรวมค่าสถิติเสียง (mel mean/std) จากโมเดลไว้ในแอป", "VISAI OpenSpeech by VISAI AI, converted to Core ML by tawankri, under CC BY-SA 4.0. Zabu uses the model files unchanged and includes sound statistics (mel mean/std) from the model."))
+            Link(L("โมเดลต้นฉบับ", "Original model"), destination: URL(string: "https://huggingface.co/VISAI-AI/visai-openspeech-offline-flash-preview")!)
+            Link(L("ไฟล์ Core ML", "Core ML files"), destination: URL(string: "https://huggingface.co/tawankri/visai-openspeech-flash-coreml")!)
             Link("CC BY-SA 4.0", destination: URL(string: "https://creativecommons.org/licenses/by-sa/4.0/")!)
-            Text("Typhoon ASR Edge โดย SCB 10X ใช้ตั้งใจฟังศัพท์ในรายการ Zabu แปลงเป็น Core ML แบบ 8 บิตและรวมไว้ในแอป ไฟล์ที่แปลงแล้วใช้ CC BY-SA 4.0 เช่นกัน วิธีค้นหาคำดัดแปลงจากโค้ดของ Warit Sirichotedumrong (Apache 2.0)")
+            Text(L("Typhoon ASR Edge โดย SCB 10X ใช้ตั้งใจฟังศัพท์ในรายการ Zabu แปลงเป็น Core ML แบบ 8 บิตและรวมไว้ในแอป ไฟล์ที่แปลงแล้วใช้ CC BY-SA 4.0 เช่นกัน วิธีค้นหาคำดัดแปลงจากโค้ดของ Warit Sirichotedumrong (Apache 2.0)", "Typhoon ASR Edge by SCB 10X listens for the words in the list. Zabu converted it to 8-bit Core ML and includes it. The converted files are also under CC BY-SA 4.0. The word search is adapted from code by Warit Sirichotedumrong (Apache 2.0)."))
             Link("Typhoon ASR Edge", destination: URL(string: "https://huggingface.co/typhoon-ai/typhoon-asr-edge")!)
-            Link("โค้ดค้นหาคำ", destination: URL(string: "https://github.com/warit-s/typhoon-asr-edge")!)
-            Text("โมเดลเรียบเรียง").font(.headline)
-            Text("Typhoon 2.5 โดย SCB 10X แปลงเป็น MLX โดย tawankri ใช้สัญญาอนุญาต Apache 2.0 ทำงานด้วย MLX และ mlx-swift-lm (MIT) กับ swift-transformers (Apache 2.0)")
-            Link("ไฟล์ MLX", destination: URL(string: "https://huggingface.co/tawankri/typhoon2.5-qwen3-4b-mlx-4Bit")!)
-            Text("โมเดลแปล").font(.headline)
-            Text("ChindaMT 4B โดย iApp AI Research แปลงเป็น MLX โดย veha ใช้สัญญาอนุญาต Apache 2.0")
-            Link("ไฟล์ MLX ของ ChindaMT", destination: URL(string: "https://huggingface.co/veha/ChindaMT-4B-MLX-4bit")!)
+            Link(L("โค้ดค้นหาคำ", "Word search code"), destination: URL(string: "https://github.com/warit-s/typhoon-asr-edge")!)
+            Text(L("โมเดลเรียบเรียง", "Rewriting model")).font(.headline)
+            Text(L("Typhoon 2.5 โดย SCB 10X แปลงเป็น MLX โดย tawankri ใช้สัญญาอนุญาต Apache 2.0 ทำงานด้วย MLX และ mlx-swift-lm (MIT) กับ swift-transformers (Apache 2.0)", "Typhoon 2.5 by SCB 10X, converted to MLX by tawankri, under Apache 2.0. Runs on MLX and mlx-swift-lm (MIT) with swift-transformers (Apache 2.0)."))
+            Link(L("ไฟล์ MLX", "MLX files"), destination: URL(string: "https://huggingface.co/tawankri/typhoon2.5-qwen3-4b-mlx-4Bit")!)
+            Text(L("โมเดลแปล", "Translation model")).font(.headline)
+            Text(L("ChindaMT 4B โดย iApp AI Research แปลงเป็น MLX โดย veha ใช้สัญญาอนุญาต Apache 2.0", "ChindaMT 4B by iApp AI Research, converted to MLX by veha, under Apache 2.0."))
+            Link(L("ไฟล์ MLX ของ ChindaMT", "MLX files of ChindaMT"), destination: URL(string: "https://huggingface.co/veha/ChindaMT-4B-MLX-4bit")!)
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(24)

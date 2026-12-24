@@ -5,7 +5,7 @@ import ZabuCore
 @testable import Zabu
 
 /// Writes pictures for checking by eye. Runs only when ZABU_RENDER names a folder.
-@Suite(.enabled(if: ProcessInfo.processInfo.environment["ZABU_RENDER"] != nil)) @MainActor struct RenderSheet {
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["ZABU_RENDER"] != nil)) @MainActor struct RenderSheet {
     private let folder = URL(filePath: ProcessInfo.processInfo.environment["ZABU_RENDER"] ?? "/")
 
     private func write(_ view: some View, _ name: String) throws {
@@ -27,7 +27,11 @@ import ZabuCore
     }
 
     /// Every window in light and dark, with made-up settings in a temporary folder and no network.
-    @Test func windows() async throws {
+    @Test(arguments: Language.allCases) func windows(in language: Language) async throws {
+        try await Language.$current.withValue(language) { try await renderWindows() }
+    }
+
+    private func renderWindows() async throws {
         let home = FileManager.default.temporaryDirectory.appending(path: "zabu-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: home) }
         func model(_ name: String, _ change: (inout UserSettings) -> Void = { _ in }) throws -> AppModel {
@@ -46,12 +50,21 @@ import ZabuCore
         let broken = try model("broken")
         broken.speech.start()
         while broken.speech.state == .running(0) { try await Task.sleep(for: .milliseconds(10)) }
-        broken.hotkeyProblem = "มีแอปอื่นเปลี่ยนการทำงานของปุ่มไมค์ไว้แล้ว เลือกปุ่มอื่นแทน"
+        broken.hotkeyProblem = L("มีแอปอื่นเปลี่ยนการทำงานของปุ่มไมค์ไว้แล้ว เลือกปุ่มอื่นแทน", "Another app has changed the mic key. Choose a different key.")
 
         let one = CorrectionView(model: taught, original: "สร้างบาสใหม่", replacements: []) {}
         try photograph(OnboardingView(model: empty) {}, "w1-onboarding")
         try photograph(OnboardingView(model: broken) {}, "w2-onboarding-problems")
         try photograph(SettingsView(model: taught), "w3-general")
+        try photograph(GeneralSettings(model: taught).frame(width: 580, height: 1000), "w3-general-all")
+        for (index, activity) in [
+            Activity.listening(handsFree: true), .rewriting(.translate, isSlow: true),
+            .notice(L("คัดลอกข้อความไว้แล้ว กด ⌘V เพื่อวาง\nยาวเกินกว่าจะเรียบเรียงได้ทัน วางข้อความเดิมให้แล้ว", "Copied. Press ⌘V to paste.\nToo long to rewrite. Kept the original.")),
+            .notice(L("เปิดไมโครโฟนไม่ได้ ตรวจสิทธิ์และอุปกรณ์", "Could not use the microphone. Check its permission and connection.")),
+        ].enumerated() {
+            let shown = try #require(Presentation.on(activity, keyName: "F5", showsCharacter: true, mode: .translate))
+            try photograph(StatusBar(presentation: shown, level: 0.5).padding(), "b\(index)-bar")
+        }
         try photograph(SampleBar(done: {}, cancel: {}), "w0-sample-bar")
         try photograph(VocabularySettings(model: taught).frame(width: 560, height: 480), "w4-words")
         try photograph(VocabularySettings(model: empty).frame(width: 560, height: 480), "w5-no-words")
@@ -104,7 +117,7 @@ import ZabuCore
             let image = try #require(content.bitmapImageRepForCachingDisplay(in: content.bounds))
             content.cacheDisplay(in: content.bounds, to: image)
             try #require(image.representation(using: .png, properties: [:]))
-                .write(to: folder.appending(path: "\(name)-\(suffix).png"))
+                .write(to: folder.appending(path: "\(name)-\(suffix)-\(Language.current.rawValue).png"))
         }
     }
 

@@ -7,9 +7,9 @@ struct HotkeyPicker: View {
 
     var body: some View {
         KeyPicker(
-            current: model.hotkeyIsActive ? Shortcut.name(of: model.settings.hotkey) : "ยังไม่ได้เลือก",
-            presets: [("ใช้ปุ่มไมค์ (F5)", .micKey), ("ใช้ Fn / 🌐", .fn)],
-            note: "ปุ่มไมค์: ระหว่างเปิด Zabu ปุ่มนี้จะไม่เปิด Dictation และ Siri และจะกลับเป็นเหมือนเดิมเมื่อปิดแอป",
+            current: model.hotkeyIsActive ? Shortcut.name(of: model.settings.hotkey) : L("ยังไม่ได้เลือก", "Not chosen yet"),
+            presets: [(L("ใช้ปุ่มไมค์ (F5)", "Use mic key (F5)"), .micKey), (L("ใช้ Fn / 🌐", "Use Fn / 🌐"), .fn)],
+            note: L("ปุ่มไมค์: ระหว่างเปิด Zabu ปุ่มนี้จะไม่เปิด Dictation และ Siri และจะกลับเป็นเหมือนเดิมเมื่อปิดแอป", "Mic key: while Zabu is open, it does not start Dictation or Siri. It goes back to normal when you quit."),
             problem: model.hotkeyProblem, choose: model.choose)
     }
 }
@@ -20,9 +20,9 @@ struct AIKeyPicker: View {
     var body: some View {
         let usual = Hotkey.aiDefault(besides: model.settings.hotkey)
         KeyPicker(
-            current: model.aiHotkeyIsActive ? Shortcut.name(of: model.settings.aiHotkey) : "ยังใช้ไม่ได้",
-            presets: [("ใช้ \(Shortcut.name(of: usual))", usual)],
-            note: "กดค้างแล้วพูด หรือแตะเพื่อพูดยาว เหมือนปุ่มพูดปกติ",
+            current: model.aiHotkeyIsActive ? Shortcut.name(of: model.settings.aiHotkey) : L("ยังใช้ไม่ได้", "Not available yet"),
+            presets: [(L("ใช้ \(Shortcut.name(of: usual))", "Use \(Shortcut.name(of: usual))"), usual)],
+            note: L("กดค้างแล้วพูด หรือแตะเพื่อพูดยาว เหมือนปุ่มพูดปกติ", "Hold and talk, or tap for longer dictation, just like the usual key"),
             problem: model.aiHotkeyProblem, choose: model.chooseAIKey)
     }
 }
@@ -39,14 +39,14 @@ private struct KeyPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            LabeledContent("ปุ่มที่ใช้อยู่") { Text(current) }
+            LabeledContent(L("ปุ่มที่ใช้อยู่", "Current key")) { Text(current) }
             HStack {
                 ForEach(presets, id: \.title) { preset in Button(preset.title) { pick(preset.hotkey) } }
-                Button(isCapturing ? "กดปุ่มที่ต้องการ…" : "กำหนดเอง…") { isCapturing ? stop() : capture() }
+                Button(isCapturing ? L("กดปุ่มที่ต้องการ…", "Press a key…") : L("กำหนดเอง…", "Custom…")) { isCapturing ? stop() : capture() }
             }
             Text(note).font(.caption).foregroundStyle(.secondary)
             if isCapturing {
-                Text("กดปุ่ม F หรือปุ่มร่วมกับ ⌥ หรือ ⌃⇧ (กด Esc เพื่อยกเลิก)").font(.caption)
+                Text(L("กดปุ่ม F หรือปุ่มร่วมกับ ⌥ หรือ ⌃⇧ (กด Esc เพื่อยกเลิก)", "Press an F key, or a key together with ⌥ or ⌃⇧ (Esc to cancel)")).font(.caption)
             }
             if let problem {
                 Label(problem, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.red)

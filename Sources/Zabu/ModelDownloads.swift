@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import ZabuCore
 import ZabuSpeech
 
 /// One model's files: getting them, removing them and how much room they take.
@@ -90,18 +91,18 @@ import ZabuSpeech
             try await store.delete()
             state = .idle
         } catch {
-            state = .failed("ลบโมเดลไม่สำเร็จ")
+            state = .failed(L("ลบโมเดลไม่สำเร็จ", "Could not delete the model"))
         }
         await refresh()
     }
 
     private static func describe(_ error: any Error) -> String {
         switch error {
-        case ModelStoreError.checksumMismatch: "ไฟล์ที่ดาวน์โหลดเสียหาย กดดาวน์โหลดอีกครั้ง"
+        case ModelStoreError.checksumMismatch: L("ไฟล์ที่ดาวน์โหลดเสียหาย กดดาวน์โหลดอีกครั้ง", "The download is damaged. Please download again.")
         case ModelStoreError.notEnoughDisk(let needed):
-            "พื้นที่ว่างไม่พอ ต้องมีอย่างน้อย \(needed.formatted(.byteCount(style: .file)))"
-        case ModelStoreError.http(let status): "เซิร์ฟเวอร์ตอบกลับผิดพลาด (\(status)) ลองใหม่ภายหลัง"
-        default: "ดาวน์โหลดไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่ ระบบจะทำต่อจากเดิม"
+            L("พื้นที่ว่างไม่พอ ต้องมีอย่างน้อย \(needed.formatted(.byteCount(style: .file)))", "Not enough space. At least \(needed.formatted(.byteCount(style: .file))) must be free.")
+        case ModelStoreError.http(let status): L("เซิร์ฟเวอร์ตอบกลับผิดพลาด (\(status)) ลองใหม่ภายหลัง", "The server reported an error (\(status)). Try again later.")
+        default: L("ดาวน์โหลดไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่ ระบบจะทำต่อจากเดิม", "The download failed. Check your internet connection and try again. It continues where it stopped.")
         }
     }
 }

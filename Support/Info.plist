@@ -7,11 +7,12 @@
 	<key>CFBundleExecutable</key><string>Zabu</string>
 	<key>CFBundleIconFile</key><string>AppIcon</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
-	<key>CFBundleDevelopmentRegion</key><string>th</string>
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
+	<key>CFBundleLocalizations</key><array><string>en</string><string>th</string></array>
 	<key>CFBundleShortVersionString</key><string>0.1.0</string>
 	<key>CFBundleVersion</key><string>1</string>
 	<key>LSMinimumSystemVersion</key><string>15.0</string>
 	<key>LSUIElement</key><true/>
-	<key>NSMicrophoneUsageDescription</key><string>Zabu ใช้ไมโครโฟนเพื่อแปลงเสียงพูดเป็นข้อความบนเครื่องนี้</string>
+	<key>NSMicrophoneUsageDescription</key><string>Zabu uses the microphone to turn speech into text on this Mac.</string>
 </dict>
 </plist>

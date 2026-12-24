@@ -17,9 +17,9 @@ struct HistoryView: View {
         VStack(spacing: 0) {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("ค้นหา", text: $query).textFieldStyle(.plain)
+                TextField(L("ค้นหา", "Search"), text: $query).textFieldStyle(.plain)
                 if !query.isEmpty {
-                    Button("ล้างคำค้น", systemImage: "xmark.circle.fill") { query = "" }
+                    Button(L("ล้างคำค้น", "Clear search"), systemImage: "xmark.circle.fill") { query = "" }
                         .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
                 }
             }
@@ -56,17 +56,17 @@ struct HistoryView: View {
     }
 
     private var emptyMessage: String {
-        if !query.isEmpty { return "ไม่พบข้อความที่ค้นหา" }
-        return model.settings.keepsHistory ? "ยังไม่มีประวัติ ลองพูดดูสักประโยค" : "ปิดการเก็บประวัติไว้"
+        if !query.isEmpty { return L("ไม่พบข้อความที่ค้นหา", "Nothing found") }
+        return model.settings.keepsHistory ? L("ยังไม่มีประวัติ ลองพูดดูสักประโยค", "Nothing here yet. Try saying something.") : L("ปิดการเก็บประวัติไว้", "The history is turned off")
     }
 
     private struct Day {
         var day: Date
         var entries: [HistoryEntry]
         var title: String {
-            if Calendar.current.isDateInToday(day) { return "วันนี้" }
-            if Calendar.current.isDateInYesterday(day) { return "เมื่อวาน" }
-            return day.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "th_TH")))
+            if Calendar.current.isDateInToday(day) { return L("วันนี้", "Today") }
+            if Calendar.current.isDateInYesterday(day) { return L("เมื่อวาน", "Yesterday") }
+            return day.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: Language.current == .thai ? "th_TH" : "en_US")))
         }
     }
 
@@ -92,22 +92,22 @@ private struct HistoryRow: View {
                     Text(mode.name).padding(.horizontal, 6).padding(.vertical, 1).background(.quaternary, in: .capsule)
                 }
                 Spacer()
-                Button("คัดลอก", systemImage: "doc.on.doc") { copy(entry.text) }.help("คัดลอก")
+                Button(L("คัดลอก", "Copy"), systemImage: "doc.on.doc") { copy(entry.text) }.help(L("คัดลอก", "Copy"))
                 if entry.corrections.contains(.result) {
-                    Menu("แก้แล้วสอนซาบู", systemImage: "pencil") { corrections }
-                        .menuStyle(.button).menuIndicator(.hidden).fixedSize().help("แก้แล้วสอนซาบู")
+                    Menu(L("แก้แล้วสอนซาบู", "Correct and teach Zabu"), systemImage: "pencil") { corrections }
+                        .menuStyle(.button).menuIndicator(.hidden).fixedSize().help(L("แก้แล้วสอนซาบู", "Correct and teach Zabu"))
                 } else {
-                    Button("แก้แล้วสอนซาบู", systemImage: "pencil", action: teach).help("แก้แล้วสอนซาบู")
+                    Button(L("แก้แล้วสอนซาบู", "Correct and teach Zabu"), systemImage: "pencil", action: teach).help(L("แก้แล้วสอนซาบู", "Correct and teach Zabu"))
                 }
-                Button("ลบ", systemImage: "trash", action: delete).help("ลบ")
+                Button(L("ลบ", "Delete"), systemImage: "trash", action: delete).help(L("ลบ", "Delete"))
             }
             .font(.caption).labelStyle(.iconOnly).buttonStyle(.borderless)
             Text(entry.text).lineLimit(8).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
             if entry.rewrite != nil {
-                DisclosureGroup("ต้นฉบับ", isExpanded: $showsOriginal) {
+                DisclosureGroup(L("ต้นฉบับ", "Original"), isExpanded: $showsOriginal) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(entry.transcript).foregroundStyle(.secondary).textSelection(.enabled)
-                        Button("คัดลอกต้นฉบับ") { copy(entry.transcript) }.buttonStyle(.link)
+                        Button(L("คัดลอกต้นฉบับ", "Copy original")) { copy(entry.transcript) }.buttonStyle(.link)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -116,17 +116,17 @@ private struct HistoryRow: View {
         }
         .padding(.vertical, 4)
         .contextMenu {
-            Button("คัดลอก") { copy(entry.text) }
-            if entry.rewrite != nil { Button("คัดลอกต้นฉบับ") { copy(entry.transcript) } }
+            Button(L("คัดลอก", "Copy")) { copy(entry.text) }
+            if entry.rewrite != nil { Button(L("คัดลอกต้นฉบับ", "Copy original")) { copy(entry.transcript) } }
             corrections
             Divider()
-            Button("ลบ", role: .destructive, action: delete)
+            Button(L("ลบ", "Delete"), role: .destructive, action: delete)
         }
     }
 
     @ViewBuilder private var corrections: some View {
-        Button("แก้คำที่ฟังผิด…", action: teach)
-        if entry.corrections.contains(.result) { Button("แก้ผลของ AI…", action: correct) }
+        Button(L("แก้คำที่ฟังผิด…", "Correct misheard words…"), action: teach)
+        if entry.corrections.contains(.result) { Button(L("แก้ผลของ AI…", "Correct the AI result…"), action: correct) }
     }
 
     private func copy(_ text: String) {

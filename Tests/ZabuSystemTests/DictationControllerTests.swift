@@ -689,7 +689,7 @@ private actor FakeRewriter: TextRewriter {
         await speakToAI(c)
         await rewriter.answer(.failure(FakeEngine.Failure()))
         await c.work?.value
-        #expect(c.status == .notice("Could not translate. Pasted the original text."))
+        #expect(c.status == .notice("Could not translate. Kept the original."))
     }
 
     @Test func aFailedTranslationPastesTheThai() async {

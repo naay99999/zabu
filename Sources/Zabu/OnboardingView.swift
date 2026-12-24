@@ -1,4 +1,5 @@
 import SwiftUI
+import ZabuCore
 
 struct OnboardingView: View {
     let model: AppModel
@@ -7,8 +8,8 @@ struct OnboardingView: View {
     var body: some View {
         VStack(spacing: 0) {
             ZabuBanner(.greeting, headHeight: 84) {
-                Text("สวัสดี ซาบูเอง").font(.title2.bold())
-                Text("พูดมาได้เลย เดี๋ยวพิมพ์ให้ เสียงของคุณอยู่ในเครื่องนี้เท่านั้น").foregroundStyle(.secondary)
+                Text(L("สวัสดี ซาบูเอง", "Hi, I'm Zabu")).font(.title2.bold())
+                Text(L("พูดมาได้เลย เดี๋ยวพิมพ์ให้ เสียงของคุณอยู่ในเครื่องนี้เท่านั้น", "Just talk and I'll type. Your voice never leaves this Mac.")).foregroundStyle(.secondary)
             }
             .padding(EdgeInsets(top: 14, leading: 24, bottom: 14, trailing: 24))
             .background(ZabuTint())
@@ -26,29 +27,29 @@ struct OnboardingView: View {
 
     private var steps: some View {
         VStack(alignment: .leading, spacing: 20) {
-            step(1, "ไมโครโฟน", "ใช้ฟังเสียงเฉพาะตอนที่คุณกดปุ่ม", isDone: model.hasMicrophone) {
-                Button("อนุญาต…") { Task { await model.requestMicrophone() } }
+            step(1, L("ไมโครโฟน", "Microphone"), L("ใช้ฟังเสียงเฉพาะตอนที่คุณกดปุ่ม", "Listens only while you use the key"), isDone: model.hasMicrophone) {
+                Button(L("อนุญาต…", "Allow…")) { Task { await model.requestMicrophone() } }
             }
-            step(2, "Accessibility", "ใช้วางข้อความลงในแอปที่คุณกำลังใช้", isDone: model.hasAccessibility) {
-                Button("เปิด System Settings…") { model.requestAccessibility() }
+            step(2, "Accessibility", L("ใช้วางข้อความลงในแอปที่คุณกำลังใช้", "Pastes the text into the app you are using"), isDone: model.hasAccessibility) {
+                Button(L("เปิด System Settings…", "Open System Settings…")) { model.requestAccessibility() }
             }
-            step(3, "โมเดลภาษา", "ดาวน์โหลดครั้งเดียว", isDone: model.speech.status == .ready) {
+            step(3, L("โมเดลภาษา", "Speech model"), L("ดาวน์โหลดครั้งเดียว", "One download"), isDone: model.speech.status == .ready) {
                 ModelDownloadView(downloads: model.speech)
             }
-            step(4, "ปุ่มลัด", "กดค้างแล้วพูด หรือแตะหนึ่งครั้งเพื่อพูดยาว กด Esc เพื่อยกเลิก", isDone: model.hotkeyIsActive) {
+            step(4, L("ปุ่มลัด", "Key"), L("กดค้างแล้วพูด หรือแตะหนึ่งครั้งเพื่อพูดยาว กด Esc เพื่อยกเลิก", "Hold and talk, or tap once for longer dictation. Esc cancels."), isDone: model.hotkeyIsActive) {
                 HotkeyPicker(model: model)
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("ปุ่ม AI เรียบเรียงสิ่งที่พูดให้เป็นคำสั่งหรือข้อความที่อ่านง่าย จะดาวน์โหลดตอนนี้หรือทีหลังก็ได้")
+                Text(L("ปุ่ม AI เรียบเรียงสิ่งที่พูดให้เป็นคำสั่งหรือข้อความที่อ่านง่าย จะดาวน์โหลดตอนนี้หรือทีหลังก็ได้", "The AI key turns what you say into a clear prompt or message. Download its model now or later."))
                 ModelDownloadView(downloads: model.rewriting)
-                Text("ซาบูเก็บประวัติข้อความไว้ในเครื่องนี้ \(model.settings.historyDays) วัน ปิดได้ในหน้าตั้งค่า")
+                Text(L("ซาบูเก็บประวัติข้อความไว้ในเครื่องนี้ \(model.settings.historyDays) วัน ปิดได้ในหน้าตั้งค่า", "Zabu keeps a history of your texts on this Mac for \(model.settings.historyDays) days. You can turn it off in Settings."))
             }
             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
 
             HStack {
                 Spacer()
-                Button("เริ่มใช้งาน", action: close).keyboardShortcut(.defaultAction).disabled(!model.isSetUp)
+                Button(L("เริ่มใช้งาน", "Get started"), action: close).keyboardShortcut(.defaultAction).disabled(!model.isSetUp)
             }
         }
     }
@@ -59,7 +60,7 @@ struct OnboardingView: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: isDone ? "checkmark.circle.fill" : "\(number).circle")
                 .font(.title2).foregroundStyle(isDone ? .green : .secondary)
-                .accessibilityLabel(isDone ? "เสร็จแล้ว" : "ขั้นที่ \(number)")
+                .accessibilityLabel(isDone ? L("เสร็จแล้ว", "Done") : L("ขั้นที่ \(number)", "Step \(number)"))
             VStack(alignment: .leading, spacing: 6) {
                 Text(title).font(.headline)
                 Text(detail).foregroundStyle(.secondary)

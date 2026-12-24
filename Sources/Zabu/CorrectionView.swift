@@ -20,11 +20,11 @@ struct CorrectionView: View {
     var body: some View {
         let corrections = CorrectionFinder.find(original: original, edited: edited)
         VStack(alignment: .leading, spacing: 12) {
-            Text("แก้คำที่ผิด แล้วซาบูจะจำไว้")
+            Text(L("แก้คำที่ผิด แล้วซาบูจะจำไว้", "Correct the wrong words, and Zabu remembers them"))
             TextEditor(text: $edited).font(.body).frame(height: 110).border(.separator)
             if !corrections.isEmpty {
                 ZabuBanner(.writing) {
-                    Text(corrections.count == 1 ? "ให้ซาบูจำคำนี้" : "ให้ซาบูจำคำเหล่านี้").font(.headline)
+                    Text(corrections.count == 1 ? L("ให้ซาบูจำคำนี้", "Teach Zabu this word") : L("ให้ซาบูจำคำเหล่านี้", "Teach Zabu these words")).font(.headline)
                     ViewThatFits(in: .vertical) {
                         choices(corrections)
                         ScrollView { choices(corrections) }
@@ -35,13 +35,13 @@ struct CorrectionView: View {
                 .background(ZabuTint().clipShape(.rect(cornerRadius: 10)))
             }
             HStack {
-                Button("คัดลอกข้อความที่แก้") {
+                Button(L("คัดลอกข้อความที่แก้", "Copy corrected text")) {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(edited, forType: .string)
                 }
                 Spacer()
-                Button("ยกเลิก", action: close).keyboardShortcut(.cancelAction)
-                Button(corrections.count > 1 ? "จำคำเหล่านี้" : "จำคำนี้") {
+                Button(L("ยกเลิก", "Cancel"), action: close).keyboardShortcut(.cancelAction)
+                Button(corrections.count > 1 ? L("จำคำเหล่านี้", "Remember these") : L("จำคำนี้", "Remember this")) {
                     model.update { settings in
                         for correction in corrections where !rejected.contains(correction.heard) {
                             settings.learn(correction, replacements: replacements)
@@ -58,15 +58,16 @@ struct CorrectionView: View {
     }
 
     private func choices(_ corrections: [Correction]) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let joiner = L("เป็น", "→")
+        return VStack(alignment: .leading, spacing: 6) {
             ForEach(corrections, id: \.heard) { correction in
                 Toggle(isOn: Binding(
                     get: { !rejected.contains(correction.heard) },
                     set: { on in if on { rejected.remove(correction.heard) } else { rejected.insert(correction.heard) } })
                 ) {
-                    Text("\(Text(correction.heard).strikethrough().foregroundStyle(.secondary)) เป็น \(Text(correction.wanted).bold())")
+                    Text("\(Text(correction.heard).strikethrough().foregroundStyle(.secondary)) \(joiner) \(Text(correction.wanted).bold())")
                 }
-                .accessibilityLabel("จำ \(correction.heard) เป็น \(correction.wanted)")
+                .accessibilityLabel(L("จำ \(correction.heard) เป็น \(correction.wanted)", "Remember \(correction.heard) as \(correction.wanted)"))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

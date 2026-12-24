@@ -20,7 +20,7 @@ cp -c "$metallib" "$app/Contents/Resources/mlx.metallib"
 # MLX looks next to the binary.
 ln -s ../Resources/mlx.metallib "$app/Contents/MacOS/mlx.metallib"
 cp Support/Info.plist "$app/Contents/"
-cp Support/AppIcon.icns "$app/Contents/Resources/"
+cp -R Support/AppIcon.icns Support/en.lproj Support/th.lproj "$app/Contents/Resources/"
 cp LICENSE Licenses/Apache-2.0.txt "$app/Contents/Resources/"
 
 if [ -z "${ZABU_SIGN_IDENTITY:-}" ]; then

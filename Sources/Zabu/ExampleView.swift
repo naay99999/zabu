@@ -20,31 +20,31 @@ struct ExampleView: View {
     /// Why the text cannot be an example. Nil when it can.
     static func problem(spoken: String, result: String, edited: String) -> String? {
         let edited = edited.trimmingCharacters(in: .whitespacesAndNewlines)
-        if edited.isEmpty { return "ข้อความว่างใช้เป็นตัวอย่างไม่ได้" }
-        if edited == result.trimmingCharacters(in: .whitespacesAndNewlines) { return "ยังไม่ได้แก้อะไร" }
+        if edited.isEmpty { return L("ข้อความว่างใช้เป็นตัวอย่างไม่ได้", "An empty text cannot be an example") }
+        if edited == result.trimmingCharacters(in: .whitespacesAndNewlines) { return L("ยังไม่ได้แก้อะไร", "Nothing changed yet") }
         let limit = [RewriteExample].maxLength
-        return max(edited.count, spoken.count) > limit ? "ยาวเกิน \(limit) ตัวอักษร ใช้เป็นตัวอย่างไม่ได้" : nil
+        return max(edited.count, spoken.count) > limit ? L("ยาวเกิน \(limit) ตัวอักษร ใช้เป็นตัวอย่างไม่ได้", "Longer than \(limit) characters, too long for an example") : nil
     }
 
     var body: some View {
         let problem = Self.problem(spoken: entry.transcript, result: entry.text, edited: edited)
         VStack(alignment: .leading, spacing: 12) {
-            Text("แก้ให้เป็นแบบที่อยากได้")
+            Text(L("แก้ให้เป็นแบบที่อยากได้", "Change it to what you wanted"))
             VStack(alignment: .leading, spacing: 4) {
-                Text("ที่พูด").font(.caption).foregroundStyle(.secondary)
+                Text(L("ที่พูด", "What you said")).font(.caption).foregroundStyle(.secondary)
                 // Longer texts cannot be examples, so what is cut off is not needed.
                 Text(entry.transcript).textSelection(.enabled).lineLimit(8).fixedSize(horizontal: false, vertical: true)
             }
             TextEditor(text: $edited).font(.body).frame(height: 130).border(.separator)
-            Text(problem ?? "ซาบูจะใช้เป็นตัวอย่างของโหมด\(mode.name)ครั้งต่อไป").font(.caption).foregroundStyle(.secondary)
+            Text(problem ?? L("ซาบูจะใช้เป็นตัวอย่างของโหมด\(mode.name)ครั้งต่อไป", "Zabu will use it as an example for \(mode.name) from now on")).font(.caption).foregroundStyle(.secondary)
             HStack {
-                Button("คัดลอก") {
+                Button(L("คัดลอก", "Copy")) {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(edited, forType: .string)
                 }
                 Spacer()
-                Button("ยกเลิก", action: close).keyboardShortcut(.cancelAction)
-                Button("จำเป็นตัวอย่าง") {
+                Button(L("ยกเลิก", "Cancel"), action: close).keyboardShortcut(.cancelAction)
+                Button(L("จำเป็นตัวอย่าง", "Remember as example")) {
                     model.remember(RewriteExample(
                         mode: mode, ending: entry.ending ?? model.settings.politeEnding, spoken: entry.transcript,
                         written: edited.trimmingCharacters(in: .whitespacesAndNewlines)))
