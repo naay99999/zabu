@@ -4,3 +4,7 @@ local/
 .DS_Store
 .superpowers/
 __pycache__/
+# Tools of whoever works on it
+.agents/
+.claude/
+skills-lock.json

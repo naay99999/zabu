@@ -386,6 +386,7 @@ import ZabuSystem
     func selfTestResources() async -> Bool {
         let frames = try? await EdgeModel().frames([Float](repeating: 0, count: 16000))
         let isGood = frames?.pieces == 2049 && (try? EdgeModel.pieces().count) == 2048 && !devVocabulary.isEmpty
+            && Bundle.main.url(forResource: "THIRD-PARTY", withExtension: "txt") != nil
         print("resources", isGood ? "ok" : "failed")
         return isGood
     }

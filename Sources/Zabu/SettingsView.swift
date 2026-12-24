@@ -194,6 +194,9 @@ struct AboutView: View {
                 }
             }
             Text(L("แปลงเสียงพูดเป็นข้อความบนเครื่องของคุณ โค้ดใช้สัญญาอนุญาต MIT", "Turns speech into text on your Mac. The code is under the MIT license."))
+            if let licences = Bundle.main.url(forResource: "THIRD-PARTY", withExtension: "txt") {
+                Button(L("สัญญาอนุญาตของซอฟต์แวร์ที่ใช้", "Licences of the software inside")) { NSWorkspace.shared.open(licences) }
+            }
             Divider()
             Text(L("โมเดลเสียง", "Speech models")).font(.headline)
             Text(L("VISAI OpenSpeech โดย VISAI AI แปลงเป็น Core ML โดย tawankri ใช้สัญญาอนุญาต CC BY-SA 4.0 Zabu ใช้ไฟล์โมเดลโดยไม่ได้แก้ไข และรวมค่าสถิติเสียง (mel mean/std) จากโมเดลไว้ในแอป", "VISAI OpenSpeech by VISAI AI, converted to Core ML by tawankri, under CC BY-SA 4.0. Zabu uses the model files unchanged and includes sound statistics (mel mean/std) from the model."))

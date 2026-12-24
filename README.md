@@ -1,10 +1,12 @@
 # Zabu
 
+ไทย · [English](README.en.md)
+
 **ยิ่งใช้ ยิ่งรู้ใจ**
 
 พูดไทยปนอังกฤษ แล้วได้ข้อความที่ cursor ในทุกแอปบน Mac ถอดเสียงบนเครื่องทั้งหมด ฟรี และ open source
 
-> สถานะ: รุ่นทดลอง ต้อง build เอง ยังไม่มีไฟล์ติดตั้ง
+> สถานะ: รุ่นทดลอง 0.1.0 ยังไม่ได้เผยแพร่ ([มีอะไรบ้าง](CHANGELOG.md))
 
 ## ใช้งาน
 
@@ -26,12 +28,25 @@ Zabu แก้คำทับศัพท์สาย dev ให้ (คอม�
 - ถ้าเรียบเรียงไม่สำเร็จ Zabu วางข้อความเดิมให้ ส่วนข้อความเดิมของทุกครั้งดูได้ในประวัติถ้าเปิดไว้
 - ทุกโหมดยังติดป้าย "ทดลอง" เพราะ[ชุดทดสอบ](Tests/RewriteCases/README.md)พบความหมายผิด 2–6 จาก 36 ข้อ อ่านก่อนส่งทุกครั้ง
 - **แปลอังกฤษ** ใช้โมเดลแปลอีกตัว (2.65 GB) ข้อความสั้นใช้ราว 1 วินาที แปลได้ไม่เกิน 1,000 ตัวอักษร ถ้าพูดแก้กลางประโยคต้องผ่านทั้งสองโมเดล ใช้ราว 10 วินาที ใน RAM มีทีละโมเดล ครั้งแรกหลังสลับโหมดจึงรอโหลดราว 3 วินาที
-- **แก้ผลของ AI** ได้จากปุ่มดินสอในประวัติ Zabu เก็บ 3 ตัวอย่างล่าสุดของแต่ละโหมดไว้ในเครื่อง แล้วให้โมเดลดูในครั้งต่อไป ไม่ได้ train โมเดล ดูและลบได้ในหน้าตั้งค่า โหมดแปลไม่ใช้ตัวอย่างเพราะทดลองแล้วแปลแย่ลง
+- **แก้ผลของ AI** ได้จากปุ่มดินสอในประวัติ Zabu เก็บ 3 ตัวอย่างล่าสุดของแต่ละโหมดและคำลงท้ายไว้ในเครื่อง แล้วให้โมเดลดูในครั้งต่อไป ไม่ได้ train โมเดล ดูและลบได้ในหน้าตั้งค่า โหมดแปลไม่ใช้ตัวอย่างเพราะทดลองแล้วแปลแย่ลง
 - **ระวังใน terminal:** ผลลัพธ์อาจมีหลายบรรทัด โปรแกรมที่ไม่รองรับการวางหลายบรรทัด (bracketed paste) อาจรันทีละบรรทัดทันที
 
 ## ติดตั้ง
 
-ต้องใช้ Mac ชิป Apple, macOS 15 ขึ้นไป, Xcode ที่มี Swift 6 และพื้นที่ว่างราว 5 GB สำหรับ build (โมเดลปุ่ม AI ใช้เพิ่มอีก 2.3 GB และโมเดลแปลอีก 2.7 GB)
+ต้องใช้ Mac ชิป Apple และ macOS 15 ขึ้นไป โมเดลเสียงใช้พื้นที่ 0.4 GB (ตอนดาวน์โหลดต้องมีที่ว่างราว 3 GB) โมเดลปุ่ม AI ใช้เพิ่ม 2.3 GB และโมเดลแปลอีก 2.7 GB
+
+1. เปิดไฟล์ `Zabu-<รุ่น>.dmg` แล้วลาก Zabu ไปที่ Applications ถ้ายังไม่มีไฟล์ในหน้า Releases ให้ build เองตามหัวข้อถัดไป
+2. เปิด Zabu แล้วทำตาม 4 ขั้นในหน้าต่างแรก
+
+**ถ้า macOS ไม่ยอมเปิด:** Apple ยังไม่ได้ตรวจ (notarize) Zabu จึงต้องอนุญาตเองหนึ่งครั้ง ลองเปิดหนึ่งครั้งก่อน แล้วไปที่ System Settings → Privacy & Security เลื่อนลงไปกด **Open Anyway** ([วิธีของ Apple](https://support.apple.com/en-au/102445)) ทำเฉพาะกับไฟล์ที่คุณเชื่อที่มา
+
+**หลังอัปเดต:** รุ่นที่ไม่ได้เซ็นด้วย Developer ID ต้องให้สิทธิ์ Microphone และ Accessibility ใหม่ทุกครั้ง ถ้าสิทธิ์เปิดอยู่แล้วแต่ใช้ไม่ได้ ให้ลบ Zabu ออกจากรายการแล้วเพิ่มใหม่
+
+**ภาษา:** Zabu ใช้ภาษาตามเครื่อง เปลี่ยนเป็นไทยหรืออังกฤษได้ในหน้าตั้งค่า แท็บทั่วไป
+
+### Build เอง
+
+ต้องมี Xcode ที่มี Swift 6 และพื้นที่ว่างราว 5 GB
 
 ```bash
 scripts/build-app.sh
@@ -40,6 +55,8 @@ open /Applications/Zabu.app
 ```
 
 ตั้ง `ZABU_SIGN_IDENTITY` เป็นชื่อ certificate ของคุณก่อน build เพื่อไม่ต้องให้สิทธิ์ใหม่ทุกครั้ง (ดูชื่อได้จาก `security find-identity -v -p codesigning`)
+
+ไฟล์ติดตั้งสำหรับแจกคนอื่นสร้างด้วย `scripts/make-dmg.sh`
 
 ## สิทธิ์และความเป็นส่วนตัว
 
@@ -63,6 +80,7 @@ open /Applications/Zabu.app
 
 - โมเดลยังฟังชื่อเฉพาะบางคำผิด เช่น Stripe แก้ครั้งเดียวแล้ว Zabu จะจำ
 - ปุ่ม AI อาจเปลี่ยนความหมายได้ โดยเฉพาะเมื่อพูดแก้หลายครั้งในประโยคเดียว
+- ฟังภาษาไทยที่ปนอังกฤษ ไม่ได้ทำมาสำหรับพูดอังกฤษล้วนหรือภาษาอื่น
 - แปลได้เฉพาะไทยเป็นอังกฤษ และอาจผิดเรื่องวัน เวลา และตัวเลข
 
 ## พัฒนา
@@ -76,7 +94,9 @@ test ที่ใช้โมเดลและเสียงจริงจะ
 
 ## สัญญาอนุญาต
 
-โค้ดใช้ [MIT](LICENSE) โมเดลที่แอปดาวน์โหลดคือ [VISAI OpenSpeech](https://huggingface.co/VISAI-AI/visai-openspeech-offline-flash-preview) โดย VISAI AI [แปลงเป็น Core ML](https://huggingface.co/tawankri/visai-openspeech-flash-coreml) โดย tawankri ใช้ [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) เช่นเดียวกับไฟล์ `visai-mel-stats.json` ที่ดึงค่าจากโมเดลนั้น
+โค้ดใช้ [MIT](LICENSE) ซอฟต์แวร์ของคนอื่นที่อยู่ในแอปอยู่ใน [THIRD-PARTY.txt](Licenses/THIRD-PARTY.txt)
+
+โมเดลที่แอปดาวน์โหลดคือ [VISAI OpenSpeech](https://huggingface.co/VISAI-AI/visai-openspeech-offline-flash-preview) โดย VISAI AI [แปลงเป็น Core ML](https://huggingface.co/tawankri/visai-openspeech-flash-coreml) โดย tawankri ใช้ [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) เช่นเดียวกับไฟล์ `visai-mel-stats.json` ที่ดึงค่าจากโมเดลนั้น
 
 โมเดลเรียบเรียงข้อความคือ [Typhoon 2.5 4B](https://huggingface.co/tawankri/typhoon2.5-qwen3-4b-mlx-4Bit) โดย SCB 10X แปลงเป็น MLX โดย tawankri ใช้ Apache 2.0 รันด้วย [MLX](https://github.com/ml-explore/mlx) และ [mlx-swift-lm](https://github.com/ml-explore/mlx-swift-lm) (MIT) กับ [swift-transformers](https://github.com/huggingface/swift-transformers) (Apache 2.0)
 
