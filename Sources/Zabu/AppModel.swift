@@ -54,6 +54,8 @@ import ZabuSystem
     @ObservationIgnored private var historyVersion = 0
     /// Called when the user needs to see the models page.
     @ObservationIgnored var showModels: (() -> Void)?
+    /// The practice window that is open, which gets what is said while it is in front.
+    @ObservationIgnored weak var practice: PracticeSession?
     @ObservationIgnored private let visai: VisaiEngine
     @ObservationIgnored let engine: BoostingEngine
     @ObservationIgnored private(set) var wordsUpdate: Task<Void, Never>?
@@ -126,6 +128,7 @@ import ZabuSystem
         }
         controller.onNotice = { CharacterPanel.announce($0) }
         controller.onEntry = { [weak self] in self?.remember($0) }
+        controller.receiver = { [weak self] in self?.practice?.receiver() }
         controller.onRewriterMissing = { [weak self] in self?.showModels?() }
         speech.onReady = { [weak self] in await self?.loadSpeech() }
         speech.willDelete = { [controller, engine, visai] in
@@ -192,6 +195,7 @@ import ZabuSystem
         refreshPermissions()
         activateHotkey()
         activateAIKey()
+        Task.detached { ThaiWords.preload() }
         Task { [weak self] in
             while let self {
                 forgetOldHistory(now: .now)
