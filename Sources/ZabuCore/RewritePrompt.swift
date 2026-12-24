@@ -21,8 +21,14 @@ public enum RewritePrompt {
             messages.append(ChatMessage(role: .assistant, content: finished(written, ending: ending)))
         }
         // Small models misread spoken numbers. Times keep their everyday form in messages between people.
-        let text = NumberReader.writingDigits(in: request.text, times: mode == .prompt || mode == .formal)
-        messages.append(ChatMessage(role: .user, content: tagged(text)))
+        func asRead(_ text: String) -> String {
+            tagged(NumberReader.writingDigits(in: text, times: mode == .prompt || mode == .formal))
+        }
+        for example in request.examples {
+            messages.append(ChatMessage(role: .user, content: asRead(example.spoken)))
+            messages.append(ChatMessage(role: .assistant, content: example.written.replacing("<|", with: "< |")))
+        }
+        messages.append(ChatMessage(role: .user, content: asRead(request.text)))
         return messages
     }
 

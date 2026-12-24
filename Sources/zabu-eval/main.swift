@@ -9,6 +9,7 @@ let usage = """
            zabu-eval <wavdir> --model DIR --sentences FILE --boost LISTS [--perfect] [--units ne|gpu|cpu] [--texts]
            zabu-eval --rewrite CASES --model DIR --split tune|held|long [--mode prompt|polite|casual|formal]
            zabu-eval --rewrite CASES --model DIR --translator DIR --split tune|held|long --mode translate
+               (both: [--examples FILE], results the user corrected)
     """
 
 func fail(_ message: String) -> Never {
@@ -34,10 +35,10 @@ var arguments = Array(CommandLine.arguments.dropFirst())
 }
 let model = option("--model")
 if let cases = option("--rewrite") {
-    let split = option("--split") ?? "tune", mode = option("--mode"), translator = option("--translator")
+    let split = option("--split") ?? "tune", mode = option("--mode"), translator = option("--translator"), examples = option("--examples")
     let modes = mode.map { [RewriteMode(rawValue: $0)] } ?? RewriteMode.allCases.filter { $0 != .translate }
     guard let model, translator != nil || !modes.contains(.translate), !modes.contains(nil), arguments.isEmpty else { fail(usage) }
-    try await evaluateRewriting(casesFile: cases, model: model, translator: translator, split: split, modes: modes.compactMap(\.self))
+    try await evaluateRewriting(casesFile: cases, model: model, translator: translator, examplesFile: examples, split: split, modes: modes.compactMap(\.self))
     exit(0)
 }
 let mode = EngineMode(rawValue: option("--mode") ?? "accurate")

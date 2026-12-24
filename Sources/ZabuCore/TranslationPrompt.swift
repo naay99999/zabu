@@ -9,7 +9,10 @@ public enum TranslationPrompt {
     ]
 
     public static func messages(for request: RewriteRequest) -> [ChatMessage] {
-        [ChatMessage(role: .user, content: question(request.text))]
+        request.examples.flatMap {
+            [ChatMessage(role: .user, content: question($0.spoken)),
+             ChatMessage(role: .assistant, content: $0.written.replacing("<|", with: "< |"))]
+        } + [ChatMessage(role: .user, content: question(request.text))]
     }
 
     private static func question(_ text: String) -> String {
@@ -24,9 +27,9 @@ public enum TranslationPrompt {
         """
     }
 
-    /// One line that cannot end the turn, with difficult days and amounts already written out.
+    /// One line that cannot end the turn, with difficult days, times and amounts already written out.
     public static func prepared(_ text: String) -> String {
-        var text = NumberReader.writingDigits(in: text.replacing("<|", with: "< |"), times: false)
+        var text = NumberReader.writingDigits(in: text.replacing("<|", with: "< |"), times: true)
         for (thai, english) in days {
             // The longest form comes first.
             for word in thai { text = text.replacing(word, with: " \(english) ") }

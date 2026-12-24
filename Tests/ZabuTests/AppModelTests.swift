@@ -120,6 +120,36 @@ import ZabuSystem
         #expect(AppModel.needsRewriter(.polite) && !AppModel.needsRewriter(.translate) && !AppModel.needsRewriter(nil))
     }
 
+    // MARK: Examples
+
+    @Test func examplesStayAcrossStartsAndReachTheModel() {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let model = AppModel(folder: folder, loginItem: login)
+        let mine = RewriteExample(mode: .formal, spoken: "ก", written: "ข")
+        model.remember(mine)
+        #expect(model.examples == [mine] && !model.examplesNotSaved)
+        #expect(model.examplesForNextRun(.formal, .none) == [mine] && model.examplesForNextRun(.prompt, .none).isEmpty)
+        // The history is something else.
+        model.deleteAllHistory()
+        let next = AppModel(folder: folder, loginItem: login)
+        #expect(next.examples.map(\.id) == [mine.id] && next.examplesForNextRun(.formal, .none).map(\.id) == [mine.id])
+        next.forgetExample(mine.id)
+        #expect(next.examples.isEmpty && next.examplesForNextRun(.formal, .none).isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "examples.json").path))
+    }
+
+    @Test func examplesThatCannotBeSavedAreMentioned() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let model = AppModel(folder: folder, loginItem: login)
+        try? FileManager.default.removeItem(at: folder)
+        try Data().write(to: folder)
+        model.remember(RewriteExample(mode: .formal, spoken: "ก", written: "ข"))
+        #expect(model.examplesNotSaved && model.examples.count == 1)
+        try FileManager.default.removeItem(at: folder)
+        model.forgetAllExamples()
+        #expect(!model.examplesNotSaved && model.examples.isEmpty)
+    }
+
     // MARK: History
 
     private func entry(_ text: String) -> HistoryEntry { HistoryEntry(transcript: text) }

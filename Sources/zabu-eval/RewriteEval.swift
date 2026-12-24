@@ -16,12 +16,18 @@ private struct Case: Decodable {
     private static func flat(_ text: String) -> String { text.lowercased().filter { !$0.isWhitespace } }
 }
 
+private struct Example: Decodable {
+    var mode: RewriteMode
+    var spoken, written: String
+}
+
 /// Rewrites the made-up cases in every mode and reports what the automatic checks find.
-func evaluateRewriting(casesFile: String, model: String, translator: String?, split: String, modes: [RewriteMode]) async throws {
+func evaluateRewriting(casesFile: String, model: String, translator: String?, examplesFile: String?, split: String, modes: [RewriteMode]) async throws {
     let cases = try JSONDecoder().decode([Case].self, from: Data(contentsOf: URL(filePath: casesFile))).filter { $0.split == split }
     let rewriter = RewriterPair(
         rewriter: RewriterHost(TyphoonRewriter(modelDirectory: URL(filePath: model))),
         translator: RewriterHost(ChindaTranslator(modelDirectory: URL(filePath: translator ?? model))), canRewrite: { true })
+    let examples = try examplesFile.map { try JSONDecoder().decode([Example].self, from: Data(contentsOf: URL(filePath: $0))) } ?? []
     let clock = ContinuousClock()
     var summary: [String] = []
     for mode in modes {
@@ -37,7 +43,11 @@ func evaluateRewriting(casesFile: String, model: String, translator: String?, sp
             // The next text would not wait for this switch either.
             try await rewriter.prepare(for: mode)
             let time = try await clock.measure {
-                do { result = try await rewriter.rewrite(RewriteRequest(text: spoken, mode: mode, ending: .khrap)).text } catch RewriteError.tooLong {}
+                do { result = try await rewriter.rewrite(RewriteRequest(
+                    text: spoken, mode: mode, ending: .khrap,
+                    examples: examples.filter { $0.mode == mode }.map {
+                        RewriteExample(mode: mode, ending: .khrap, spoken: $0.spoken, written: $0.written)
+                    })).text } catch RewriteError.tooLong {}
             }
             if mode == .translate, SpokenCorrection.isIn(spoken) { detours.append(time / .seconds(1)) }
             else if test.text.count <= 100 || split == "long" { times.append(time / .seconds(1)) }

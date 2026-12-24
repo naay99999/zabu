@@ -31,6 +31,10 @@ import ZabuSystem
     var hasStoredHistory: Bool { !history.isEmpty || historyIsSetAside }
     /// Stays available with the history turned off.
     private(set) var lastEntry: HistoryEntry?
+    /// AI results the user corrected, oldest first.
+    private(set) var examples: [RewriteExample]
+    private(set) var examplesNotSaved = false
+    private(set) var examplesAreSetAside: Bool
     /// The latest change works now but will be gone after a restart.
     private(set) var settingsNotSaved = false
     private(set) var loginItemStatus: LoginItemStatus
@@ -40,6 +44,7 @@ import ZabuSystem
 
     @ObservationIgnored private let settingsStore: SettingsStore
     @ObservationIgnored private let historyStore: HistoryStore
+    @ObservationIgnored private let exampleStore: ExampleStore
     @ObservationIgnored private(set) var historySaving: Task<Void, Never>?
     @ObservationIgnored private var historyIsUnsaved = false
     @ObservationIgnored private var historyVersion = 0
@@ -75,6 +80,10 @@ import ZabuSystem
         let loaded = historyStore.load(days: settings.historyDays)
         history = loaded.entries
         historyIsSetAside = loaded.isSetAside
+        exampleStore = ExampleStore(url: folder.appending(path: "examples.json"))
+        let examples = exampleStore.load()
+        self.examples = examples
+        examplesAreSetAside = exampleStore.hasSetAside
 
         let typhoon = ModelStore(
             root: folder.appending(path: "Models"), folder: "typhoon2.5-4b", keepsCompiledCopy: false, manifest: .typhoon)
@@ -91,11 +100,13 @@ import ZabuSystem
         self.rewriter = rewriter
 
         // The controller reads the settings of a model that does not exist yet, so it goes through a box.
-        let current = SettingsBox(settings)
+        let current = Box(settings), known = Box(examples)
         settingsBox = current
+        exampleBox = known
         controller = DictationController(
             engine: engine, recorder: recorder, inserter: TextInserter(), settings: { current.value },
-            rewriter: rewriter, rewriterStatus: { ($0 == .translate ? translating : rewriting).status == .ready ? .ready : .missing })
+            rewriter: rewriter, rewriterStatus: { ($0 == .translate ? translating : rewriting).status == .ready ? .ready : .missing },
+            examples: { known.value.fitting($0, ending: $1) })
 
         character = CharacterPanel(stage: CharacterStage { [controller] in controller.level() })
 
@@ -159,11 +170,12 @@ import ZabuSystem
         }
     }
 
-    private final class SettingsBox {
-        var value: UserSettings
-        init(_ value: UserSettings) { self.value = value }
+    private final class Box<Value> {
+        var value: Value
+        init(_ value: Value) { self.value = value }
     }
-    @ObservationIgnored private let settingsBox: SettingsBox
+    @ObservationIgnored private let settingsBox: Box<UserSettings>
+    @ObservationIgnored private let exampleBox: Box<[RewriteExample]>
 
     func start() async {
         refreshPermissions()
@@ -373,6 +385,22 @@ import ZabuSystem
         let isGood = result?.text.contains("login") == true
         print(isGood ? "ok" : "failed", ContinuousClock.now - started)
         return isGood
+    }
+
+    // MARK: Examples
+
+    func remember(_ example: RewriteExample) { changeExamples { $0.remember(example) } }
+    func forgetExample(_ id: RewriteExample.ID) { changeExamples { $0.removeAll { $0.id == id } } }
+    func forgetAllExamples() { changeExamples { $0 = [] } }
+    func examplesForNextRun(_ mode: RewriteMode, _ ending: PoliteEnding) -> [RewriteExample] {
+        exampleBox.value.fitting(mode, ending: ending)
+    }
+
+    private func changeExamples(_ change: (inout [RewriteExample]) -> Void) {
+        change(&examples)
+        exampleBox.value = examples
+        examplesNotSaved = (try? exampleStore.save(examples)) == nil
+        examplesAreSetAside = exampleStore.hasSetAside
     }
 
     // MARK: History
