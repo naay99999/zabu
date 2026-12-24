@@ -60,6 +60,25 @@ public enum NumberReader {
         case unit(Decimal)
     }
 
+    /// Numbers that were said without a pause. They can be several: ยี่สิบสามสิบ is 20 to 30, สองสามร้อย 200 to 300.
+    private struct Run {
+        var range: Range<Int>
+        var values: Set<Decimal>
+        var atoms: [Atom]
+        /// It is one number, not several.
+        var isOne: Bool
+    }
+
+    private struct Piece {
+        var atom: Atom
+        var end: Int
+        /// Separated by a space from a finished number: สองพัน 5 คน.
+        var isLoose = false
+
+        var isDigitWord: Bool { if case .number(_, isWord: true) = atom { true } else { false } }
+        var unit: Decimal? { if case .unit(let unit) = atom { unit } else { nil } }
+    }
+
     private static func mentions(in text: [Unicode.Scalar]) -> [Mention] {
         let boundaries = wordBoundaries(of: text)
         var mentions: [Mention] = []
@@ -105,15 +124,23 @@ public enum NumberReader {
         }
 
         let afterPrefix = ["บ่าย", "ตี"].lazy.compactMap { prefix in
-            matches(prefix, text, start).map { (prefix, skippingSpaces(text, $0)) }
+            // โจมตี 3 ครั้ง is not three in the morning.
+            boundaries.contains(start) ? matches(prefix, text, start).map { (prefix, skippingSpaces(text, $0)) } : nil
         }.first
         let (prefix, numberStart) = afterPrefix ?? ("", start)
-        guard let (range, values, atoms) = run(in: text, at: numberStart, boundaries: boundaries, afterPrefix: !prefix.isEmpty)
-        else { return nil }
+        guard let run = run(in: text, at: numberStart, boundaries: boundaries, afterPrefix: !prefix.isEmpty) else { return nil }
+        let (range, values, atoms) = (run.range, run.values, run.atoms)
 
         let next = skippingSpaces(text, range.upperBound)
         let hours = values.filter { $0 >= 1 && $0 <= 12 }
         let hour = hours.count == 1 ? hours.first.map { NSDecimalNumber(decimal: $0).intValue } : nil
+        if !prefix.isEmpty {
+            guard values.allSatisfy({ $0 >= 1 && $0 <= (prefix == "ตี" ? 5 : 6) }) else { return nil }
+            // บ่ายสองคน and ตีสองครั้ง may be times or not.
+            if startsWithCounter(text, next) {
+                return Mention(range: start..<range.upperBound, readings: [[values.union(prefix == "ตี" ? [] : values.map { $0 + 12 })]], isTime: true)
+            }
+        }
         if prefix == "บ่าย" {
             let end = matches("โมง", text, next) ?? range.upperBound
             return time(values.union(hours.map { $0 + 12 }), spoken: hour.map { $0 + 12 }, range: start..<end, text, boundaries: boundaries)
@@ -143,7 +170,7 @@ public enum NumberReader {
         let isHalved = matches("ครึ่ง", text, next) != nil
         return Mention(
             range: range, readings: isHalved ? [[values], [Set(values.map { $0 + 0.5 })]] : [[values]],
-            digits: isHalved ? nil : digits(for: values, atoms: atoms))
+            digits: isHalved || !run.isOne ? nil : digits(for: values, atoms: atoms))
     }
 
     private static let namedTimes: [(name: String, hours: Set<Decimal>, hour: Int?)] = [
@@ -156,20 +183,43 @@ public enum NumberReader {
     ) -> Mention {
         var minute = 0
         var end = range.upperBound
-        let next = skippingSpaces(text, end)
-        if let half = matches("ครึ่ง", text, next), matches("ชั่วโมง", text, half) == nil {
-            (minute, end) = (30, half)
-        } else if let (minutes, values, _) = run(in: text, at: next, boundaries: boundaries, afterPrefix: true),
-                  values.count == 1, let value = values.first, value > 0, value < 60 {
-            let unit = matches("นาที", text, skippingSpaces(text, minutes.upperBound))
-            // Without a unit the minutes have to follow at once: in บ่ายสอง 20 คน they are people.
-            if unit != nil || next == end {
-                (minute, end) = (NSDecimalNumber(decimal: value).intValue, unit ?? minutes.upperBound)
-            }
+        var isClear = true
+        switch minutes(in: text, after: end, boundaries: boundaries) {
+        case .none: break
+        case .some((let value?, let minutesEnd)): (minute, end) = (value, minutesEnd)
+        case .some((nil, _)): isClear = false
         }
         return Mention(
             range: range.lowerBound..<end, readings: [minute == 0 ? [hours] : [hours, [Decimal(minute)]]],
-            digits: hour.map { String(format: "%02d:%02d น.", $0, minute) }, isTime: true)
+            digits: isClear ? hour.map { String(format: "%02d:%02d น.", $0, minute) } : nil, isTime: true)
+    }
+
+    /// The minutes after an hour. Without a value when the number that follows may count something else.
+    private static func minutes(in text: [Unicode.Scalar], after hourEnd: Int, boundaries: Set<Int>) -> (value: Int?, end: Int)? {
+        let next = skippingSpaces(text, hourEnd)
+        if let half = matches("ครึ่ง", text, next), matches("ชั่วโมง", text, half) == nil { return (30, half) }
+        guard let run = run(in: text, at: next, boundaries: boundaries, afterPrefix: true), run.isOne, run.values.count == 1,
+              let value = run.values.first.map({ NSDecimalNumber(decimal: $0).intValue }), value > 0, value < 60
+        else { return nil }
+        let end = run.range.upperBound, after = skippingSpaces(text, end)
+        if let unit = matches("นาที", text, after) { return (value, unit) }
+        // Nobody says สองทุ่มสี่ for 20:04: in สองทุ่มสี่คน they are people.
+        if value < 10 && value % 5 != 0 || startsWithCounter(text, after) { return nil }
+        return next == hourEnd && endsPhrase(text, end) ? (value, end) : (nil, end)
+    }
+
+    private static func startsWithCounter(_ text: [Unicode.Scalar], _ index: Int) -> Bool {
+        ["คน", "ครั้ง", "รอบ", "บาท", "ท่าน", "ชิ้น", "อัน", "โมง", "ทุ่ม", "นาฬิกา", "ชั่วโมง"].contains { matches($0, text, index) != nil }
+    }
+
+    /// Whether nothing that could be counted follows.
+    private static func endsPhrase(_ text: [Unicode.Scalar], _ index: Int) -> Bool {
+        guard index < text.count, !["\n", ",", ".", ")"].contains(text[index]) else { return true }
+        if text[index] == " " {
+            let next = skippingSpaces(text, index)
+            return next == text.count || !ThaiText.isLatinWord(text[next])
+        }
+        return ["น.", "นะ", "ครับ", "ค่ะ", "คะ", "แล้ว", "ถึง", "ก่อน", "จะ", "ให้", "วัน", "พรุ่งนี้"].contains { matches($0, text, index) != nil }
     }
 
     private static func digits(for values: Set<Decimal>, atoms: [Atom]) -> String? {
@@ -179,41 +229,92 @@ public enum NumberReader {
         return value.formatted(.number.locale(Locale(identifier: "en_US")).grouping(value < 10_000 ? .never : .automatic))
     }
 
-    /// A number in digits, in words, or mixed as in 5 ล้าน.
-    private static func run(
-        in text: [Unicode.Scalar], at start: Int, boundaries: Set<Int>, afterPrefix: Bool
-    ) -> (Range<Int>, Set<Decimal>, [Atom])? {
+    /// Numbers in digits, in words, or mixed as in 5 ล้าน.
+    private static func run(in text: [Unicode.Scalar], at start: Int, boundaries: Set<Int>, afterPrefix: Bool) -> Run? {
         guard afterPrefix || startsNumeral(text, start) || boundaries.contains(start) else { return nil }
-        var atoms: [Atom] = []
-        var position = start
-        var lastWordEnd = start
-        while position < text.count {
-            let here = atoms.isEmpty ? position : skippingSpaces(text, position)
+        var pieces: [Piece] = []
+        while true {
+            let position = pieces.last?.end ?? start
+            let here = pieces.isEmpty ? position : skippingSpaces(text, position)
             if startsNumeral(text, here), let (value, end) = numeral(text, here) {
                 // Two numerals next to each other are two numbers.
-                if case .number = atoms.last { break }
-                atoms.append(.number(value, isWord: false))
-                (position, lastWordEnd) = (end, end)
-            } else if let (value, end) = word(digits, text, here), atoms.isEmpty || here == position {
-                if case .number = atoms.last { break }
-                atoms.append(.number(value, isWord: true))
-                (position, lastWordEnd) = (end, end)
+                if let last = pieces.last, last.unit == nil { break }
+                let isLoose = !pieces.isEmpty && here > position && word(units, text, skippingSpaces(text, end)) == nil
+                pieces.append(Piece(atom: .number(value, isWord: false), end: end, isLoose: isLoose))
+            } else if let (value, end) = word(digits, text, here), here == position {
+                if let last = pieces.last, last.unit == nil, !last.isDigitWord { break }
+                pieces.append(Piece(atom: .number(value, isWord: true), end: end))
             } else if let (value, end) = word(units, text, here) {
-                atoms.append(.unit(value))
-                (position, lastWordEnd) = (end, end)
+                pieces.append(Piece(atom: .unit(value), end: end))
             } else {
                 break
             }
         }
-        guard !atoms.isEmpty else { return nil }
-        if case .number(_, isWord: false) = atoms.last {} else {
-            // ห้า inside ห้าม is not a number.
-            // สามทุ่ม is a single word to the tokenizer, though.
-            let next = skippingSpaces(text, lastWordEnd)
-            let isTime = matches("ทุ่ม", text, next) != nil || matches("โมง", text, next) != nil
-            guard isTime || boundaries.contains(lastWordEnd) else { return nil }
+        // ห้า inside ห้าม is not a number. สามทุ่ม is a single word to the tokenizer, though.
+        while let last = pieces.last, last.unit != nil || last.isDigitWord, !boundaries.contains(last.end) {
+            let next = skippingSpaces(text, last.end)
+            if matches("ทุ่ม", text, next) != nil || matches("โมง", text, next) != nil { break }
+            pieces.removeLast()
         }
-        return (start..<lastWordEnd, values(of: atoms), atoms)
+        guard let end = pieces.last?.end else { return nil }
+
+        let choices = choosingDigits(pieces)
+        let followsDigit = !afterPrefix && digits.contains { word, _ in
+            matches(word, text, max(0, start - word.unicodeScalars.count)) == start
+        }
+        let isOne = choices.count == 1 && !followsDigit && !pieces.contains(where: \.isLoose)
+            && split(pieces, digitGoesLeft: false).count == 1
+        let parts = isOne ? [pieces] : choices.flatMap { choice in
+            [false, true].flatMap { split(choice, digitGoesLeft: $0) }
+                + splitAtSpaces(choice).flatMap { split($0, digitGoesLeft: false) }
+        }
+        return Run(
+            range: start..<end, values: Set(parts.flatMap { values(of: $0.map(\.atom)) }), atoms: pieces.map(\.atom), isOne: isOne)
+    }
+
+    /// สองสามร้อย is สองร้อย or สามร้อย: one of the digits that follow each other counts at a time.
+    private static func choosingDigits(_ pieces: [Piece]) -> [[Piece]] {
+        var choices: [[Piece]] = [[]]
+        var index = 0
+        while index < pieces.count {
+            var group = [pieces[index]]
+            while group[0].isDigitWord, index + group.count < pieces.count, pieces[index + group.count].isDigitWord {
+                group.append(pieces[index + group.count])
+            }
+            choices = Array(choices.flatMap { choice in group.map { choice + [$0] } }.prefix(256))
+            index += group.count
+        }
+        return choices
+    }
+
+    /// Within one number the units get smaller, and start again after ล้าน. Where they do not, another number begins:
+    /// ยี่สิบ|สามสิบ, or with the digit on the left สิบสอง|สิบสาม.
+    private static func split(_ pieces: [Piece], digitGoesLeft: Bool) -> [[Piece]] {
+        var parts: [[Piece]] = []
+        var current: [Piece] = []
+        for piece in pieces {
+            if let unit = piece.unit, let previous = current.last(where: { $0.unit != nil })?.unit {
+                if unit == 1_000_000 {
+                    if let million = current.lastIndex(where: { $0.unit == 1_000_000 }), million < current.count - 1 {
+                        parts.append(Array(current[...million]))
+                        current.removeSubrange(...million)
+                    }
+                } else if previous != 1_000_000, unit >= previous {
+                    let keepsDigit = digitGoesLeft || current.last?.unit != nil
+                    let digit = keepsDigit ? [] : [current.removeLast()]
+                    parts.append(current)
+                    current = digit
+                }
+            }
+            current.append(piece)
+        }
+        return parts + [current]
+    }
+
+    private static func splitAtSpaces(_ pieces: [Piece]) -> [[Piece]] {
+        pieces.reduce(into: [[]]) { parts, piece in
+            if piece.isLoose { parts.append([piece]) } else { parts[parts.count - 1].append(piece) }
+        }
     }
 
     private static func values(of atoms: [Atom]) -> Set<Decimal> {

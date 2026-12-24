@@ -62,4 +62,47 @@ import Testing
     @Test func minutesAfterAnHourAreKnown() {
         #expect(NumberReader.unexplained(in: "13:40 น.", known: NumberReader.numbers(in: "บ่ายโมงสี่สิบ")).isEmpty)
     }
+
+    @Test(arguments: [
+        // Two amounts in a row are a range, not a sum.
+        ("รอยี่สิบสามสิบนาที", [20, 30]), ("ราคาพันสองพัน", [1000, 2000]), ("ร้อยสองร้อยบาท", [100, 200]),
+        ("สองร้อยสามร้อยบาท", [200, 300]), ("แบ่งกันห้าสิบห้าสิบ", [50]), ("สิบยี่สิบคน", [10, 20]),
+        ("วันที่สิบสองสิบสาม", [12, 13]), ("สองล้านสามล้าน", [2_000_000, 3_000_000]), ("ห้าร้อยพันนึง", [500]),
+        ("สองสามร้อยบาท", [200, 300]), ("สี่ห้าสิบคน", [40, 50]), ("สิบสองสามคน", [12, 13]), ("ปัญหาร้อยแปดพันเก้า", []),
+        // The second number counts something else.
+        ("งบสองพัน 5 คน", [2000, 5]), ("งบสองพัน 20 คน", [2000, 20]),
+    ] as [(String, Set<Decimal>)])
+    func leavesUnclearNumbersAlone(text: String, meant: Set<Decimal>) {
+        #expect(NumberReader.writingDigits(in: text, times: true) == text)
+        #expect(NumberReader.numbers(in: text).isSuperset(of: meant))
+        #expect(NumberReader.unexplained(in: text, known: NumberReader.numbers(in: text)).isEmpty)
+    }
+
+    @Test(arguments: [
+        ("รอยี่สิบสามสิบนาที", "รอ 50 นาที", ["50"]), ("ราคาพันสองพัน", "ราคา 3,000", ["3,000"]),
+        ("รอยี่สิบสามสิบนาที", "รอ 20-30 นาที", []), ("สองสามร้อยบาท", "200-300 บาท", []),
+    ])
+    func noticesAWrongSum(original: String, result: String, odd: [String]) {
+        #expect(NumberReader.unexplained(in: result, known: NumberReader.numbers(in: original)) == odd)
+    }
+
+    @Test(arguments: [
+        ("จองโต๊ะสองทุ่มสี่คน", "จองโต๊ะ 20:00 น. สี่คน"), ("นัดสิบโมงสามคน", "นัด 10:00 น. สามคน"),
+        ("นัดสองทุ่มสิบคน", "นัด 20:00 น. สิบคน"), ("สิบโมงสิบเอ็ดโมง", "10:00 น. 11:00 น."),
+        ("server โดนโจมตี 3 ครั้ง", "server โดนโจมตี 3 ครั้ง"), ("ตีสองครั้ง", "ตีสองครั้ง"), ("บ่ายสองคน", "บ่ายสองคน"),
+        ("บ่ายโมงสี่นาที", "13:04 น."), ("บ่ายสองสามโมง", "บ่ายสองสามโมง"),
+        // Forty minutes past, or forty of something: only the hour would be wrong.
+        ("บ่ายโมงสี่สิบที่ห้องใหญ่", "บ่ายโมง 40 ที่ห้องใหญ่"),
+    ])
+    func countedThingsAreNotMinutes(text: String, expected: String) {
+        #expect(NumberReader.writingDigits(in: text, times: true) == expected)
+    }
+
+    @Test(arguments: [
+        ("สองล้านห้าแสน", 2_500_000), ("พันห้าร้อยยี่สิบสาม", 1523), ("สองหมื่นห้าพัน", 25_000), ("ร้อยยี่สิบ", 120), ("สิบล้านบาท", 10_000_000),
+        ("สองร้อยเก้าอี้", 200),
+    ] as [(String, Decimal)])
+    func stillReadsLongNumbers(text: String, expected: Decimal) {
+        #expect(NumberReader.numbers(in: text) == [expected])
+    }
 }
