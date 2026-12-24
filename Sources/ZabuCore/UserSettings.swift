@@ -76,16 +76,17 @@ public struct UserSettings: Codable, Sendable, Equatable {
         if followed || aiHotkey == new || aiHotkey == .optionMicKey { aiHotkey = .aiDefault(besides: new) }
     }
 
-    /// Remembers a correction made to text the vocabulary had already changed. The vocabulary sees the model's own words,
-    /// so those are what must be remembered.
+    /// Remembers a correction made to text the vocabulary had already changed.
     public mutating func learn(_ correction: Correction, replacements: [Correction]) {
+        for heard in Self.asHeard(correction, replacements: replacements) { learn(heard) }
+    }
+
+    /// The vocabulary sees the model's own words, so those are what must be remembered.
+    public static func asHeard(_ correction: Correction, replacements: [Correction]) -> [Correction] {
         let exact = Set(replacements.filter { $0.wanted == correction.heard }.map(\.heard))
-        if !exact.isEmpty {
-            for heard in exact.sorted() { learn(Correction(heard: heard, wanted: correction.wanted)) }
-            return
-        }
+        if !exact.isEmpty { return exact.sorted().map { Correction(heard: $0, wanted: correction.wanted) } }
         let heard = replacements.reduce(correction.heard) { $0.replacingOccurrences(of: $1.wanted, with: $1.heard) }
-        learn(Correction(heard: heard, wanted: correction.wanted))
+        return [Correction(heard: heard, wanted: correction.wanted)]
     }
 
     /// Remembers a correction. A heard form belongs to one term only, so the newest correction wins.
