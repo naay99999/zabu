@@ -84,9 +84,40 @@ import ZabuSystem
         let model = AppModel(folder: folder, loginItem: login)
         await model.speech.refresh()
         await model.rewriting.refresh()
-        #expect(model.speech.status == .missing && model.rewriting.status == .missing)
-        #expect(model.speech.state == .idle && model.rewriting.state == .idle)
+        await model.translating.refresh()
+        for downloads in [model.speech, model.rewriting, model.translating] {
+            #expect(downloads.status == .missing && downloads.state == .idle)
+        }
         #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "Models").path))
+    }
+
+    @Test func everyModeKnowsItsModel() {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let model = AppModel(folder: folder, loginItem: login)
+        #expect(model.downloads(for: .translate) === model.translating)
+        for mode in RewriteMode.allCases where mode != .translate { #expect(model.downloads(for: mode) === model.rewriting) }
+    }
+
+    @Test func oneDownloadAtATime() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        // A file where the models belong makes the download fail before it reaches the network.
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data().write(to: folder.appending(path: "Models"))
+        let model = AppModel(folder: folder, loginItem: login)
+        model.rewriting.start()
+        #expect(model.rewriting.isRunning && model.translating.isBlocked() && !model.rewriting.isBlocked())
+        model.translating.start()
+        #expect(model.translating.state == .idle)
+        while model.rewriting.isRunning { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(!model.translating.isBlocked())
+        model.translating.start()
+        #expect(model.translating.isRunning)
+        while model.translating.isRunning { try await Task.sleep(for: .milliseconds(5)) }
+    }
+
+    @Test func deletingAModelStopsOnlyWhatNeedsIt() {
+        #expect(AppModel.needsTranslator(.translate) && !AppModel.needsTranslator(.prompt) && !AppModel.needsTranslator(nil))
+        #expect(AppModel.needsRewriter(.polite) && !AppModel.needsRewriter(.translate) && !AppModel.needsRewriter(nil))
     }
 
     // MARK: History

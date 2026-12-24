@@ -17,6 +17,10 @@ import ZabuSpeech
     private(set) var sizeToDownloadAgain: Int64?
     var size: Int64 { store.manifest.totalSize }
 
+    var isRunning: Bool { if case .running = state { true } else { false } }
+
+    /// Whether another model is being downloaded. Together they could use up the space that has to stay free.
+    @ObservationIgnored var isBlocked: () -> Bool = { false }
     /// Called when a download has finished.
     @ObservationIgnored var onReady: (() async -> Void)?
     /// Has to let go of the files, which are about to be deleted.
@@ -36,7 +40,7 @@ import ZabuSpeech
     }
 
     func start() {
-        guard task == nil else { return }
+        guard task == nil, !isBlocked() else { return }
         state = .running(0)
         let total = Double(size)
         let (progress, continuation) = AsyncStream.makeStream(of: Int64.self, bufferingPolicy: .bufferingNewest(1))
@@ -69,6 +73,7 @@ import ZabuSpeech
 
     /// For a model that no longer loads.
     func downloadAgain() async {
+        guard !isBlocked() else { return }
         await willDelete?()
         try? await store.discardCompiled()
         await refresh()

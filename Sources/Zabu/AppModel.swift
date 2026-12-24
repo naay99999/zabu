@@ -15,6 +15,7 @@ import ZabuSystem
     private(set) var settings: UserSettings
     let speech: ModelDownloads
     let rewriting: ModelDownloads
+    let translating: ModelDownloads
     var settingsTab = SettingsTab.general
     private(set) var hasMicrophone = false
     private(set) var hasAccessibility = false
@@ -47,7 +48,7 @@ import ZabuSystem
     @ObservationIgnored private let visai: VisaiEngine
     @ObservationIgnored let engine: BoostingEngine
     @ObservationIgnored private(set) var wordsUpdate: Task<Void, Never>?
-    @ObservationIgnored private let rewriter: RewriterHost
+    @ObservationIgnored private let rewriter: RewriterPair
     @ObservationIgnored private let recorder = AudioRecorder()
     @ObservationIgnored private let character: CharacterPanel
     @ObservationIgnored private let positionPicker = PositionPicker()
@@ -79,7 +80,14 @@ import ZabuSystem
             root: folder.appending(path: "Models"), folder: "typhoon2.5-4b", keepsCompiledCopy: false, manifest: .typhoon)
         let rewriting = ModelDownloads(store: typhoon)
         self.rewriting = rewriting
-        let rewriter = RewriterHost(TyphoonRewriter(modelDirectory: typhoon.modelDirectory))
+        let chinda = ModelStore(
+            root: folder.appending(path: "Models"), folder: "chindamt-4b", keepsCompiledCopy: false, manifest: .chinda)
+        let translating = ModelDownloads(store: chinda)
+        self.translating = translating
+        let rewriter = RewriterPair(
+            rewriter: RewriterHost(TyphoonRewriter(modelDirectory: typhoon.modelDirectory)),
+            translator: RewriterHost(ChindaTranslator(modelDirectory: chinda.modelDirectory)),
+            canRewrite: { await rewriting.status == .ready })
         self.rewriter = rewriter
 
         // The controller reads the settings of a model that does not exist yet, so it goes through a box.
@@ -87,7 +95,7 @@ import ZabuSystem
         settingsBox = current
         controller = DictationController(
             engine: engine, recorder: recorder, inserter: TextInserter(), settings: { current.value },
-            rewriter: rewriter, rewriterStatus: { _ in rewriting.status == .ready ? .ready : .missing })
+            rewriter: rewriter, rewriterStatus: { ($0 == .translate ? translating : rewriting).status == .ready ? .ready : .missing })
 
         character = CharacterPanel(stage: CharacterStage { [controller] in controller.level() })
 
@@ -111,13 +119,26 @@ import ZabuSystem
             await visai.unload()
         }
         rewriting.willDelete = { [controller] in
-            if controller.activeMode != nil { controller.cancel() }
+            if Self.needsRewriter(controller.activeMode) { controller.cancel() }
             await rewriter.unload()
+        }
+        translating.willDelete = { [controller] in
+            if Self.needsTranslator(controller.activeMode) { controller.cancel() }
+            await rewriter.unload()
+        }
+        let models = [speech, rewriting, translating]
+        for downloads in models {
+            downloads.isBlocked = { [unowned downloads] in models.contains { $0 !== downloads && $0.isRunning } }
         }
         applyBarSettings()
         character.prepare()
         character.follow { [weak self] in self?.presentation }
     }
+
+    static func needsRewriter(_ mode: RewriteMode?) -> Bool { mode != nil && mode != .translate }
+    static func needsTranslator(_ mode: RewriteMode?) -> Bool { mode == .translate }
+
+    func downloads(for mode: RewriteMode) -> ModelDownloads { mode == .translate ? translating : rewriting }
 
     private var presentation: Presentation? {
         .on(
@@ -155,6 +176,7 @@ import ZabuSystem
             }
         }
         await rewriting.refresh()
+        await translating.refresh()
         await speech.refresh()
         if speech.status == .ready { await loadSpeech() }
     }

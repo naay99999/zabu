@@ -21,8 +21,12 @@ struct ModelsSettings: View {
                 ModelRow(name: "Typhoon 2.5", use: "เรียบเรียงข้อความ ใช้กับปุ่ม AI", downloads: model.rewriting)
                 Text("ใช้หน่วยความจำราว 2.6 GB ระหว่างทำงาน และคืนให้เครื่องเมื่อไม่ได้ใช้ 5 นาที").font(.caption).foregroundStyle(.secondary)
             }
+            Section {
+                ModelRow(name: "ChindaMT", use: "แปลเป็นอังกฤษ ใช้กับปุ่ม AI", downloads: model.translating)
+                Text("ใช้หน่วยความจำราว 2.8 GB ระหว่างทำงาน ไม่อยู่ในหน่วยความจำพร้อมกับ Typhoon").font(.caption).foregroundStyle(.secondary)
+            }
             Section("พื้นที่") {
-                LabeledContent("โมเดลทั้งหมด", value: bytes(model.speech.sizeOnDisk + model.rewriting.sizeOnDisk))
+                LabeledContent("โมเดลทั้งหมด", value: bytes(model.speech.sizeOnDisk + model.rewriting.sizeOnDisk + model.translating.sizeOnDisk))
                 if let free = ModelStore.freeSpace() { LabeledContent("ว่างในเครื่อง", value: bytes(free)) }
             }
         }
@@ -30,6 +34,7 @@ struct ModelsSettings: View {
         .task {
             await model.speech.refresh()
             await model.rewriting.refresh()
+            await model.translating.refresh()
         }
     }
 
@@ -53,7 +58,7 @@ private struct ModelRow: View {
         HStack {
             ModelDownloadView(downloads: downloads, retryLoading: retryLoading)
             Spacer()
-            if downloads.status != .missing, !isRunning {
+            if downloads.status != .missing, !downloads.isRunning {
                 Button("ลบ…", role: .destructive) { asksToDelete = true }
             }
         }
@@ -63,9 +68,5 @@ private struct ModelRow: View {
         } message: {
             Text("ได้พื้นที่คืน \(downloads.sizeOnDisk.formatted(.byteCount(style: .file))) ถ้าจะใช้อีกต้องดาวน์โหลดใหม่")
         }
-    }
-
-    private var isRunning: Bool {
-        if case .running = downloads.state { true } else { false }
     }
 }

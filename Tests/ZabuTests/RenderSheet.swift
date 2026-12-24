@@ -67,6 +67,8 @@ import ZabuCore
         func sized(_ view: some View) -> some View { view.frame(width: 580, height: 520) }
         try photograph(sized(AISettings(model: used)), "h1-ai")
         try photograph(sized(ModelsSettings(model: used)), "h2-models")
+        let translating = try model("translating") { $0.rewriteMode = .translate }
+        try photograph(AISettings(model: translating).frame(width: 580, height: 900), "h9-translating")
         try photograph(sized(HistorySettings(model: used)), "h3-history-settings")
         try photograph(sized(HistoryView(model: used)), "h4-history")
         let damaged = FileManager.default.temporaryDirectory.appending(path: "zabu-damaged-\(UUID().uuidString)")

@@ -6,15 +6,23 @@ struct AISettings: View {
     let model: AppModel
 
     var body: some View {
+        let isTranslating = model.settings.rewriteMode == .translate
+        let downloads = model.downloads(for: model.settings.rewriteMode)
         Form {
             Section {
                 ZabuBanner(.writing) {
-                    Text("พูดตามสบาย เดี๋ยวซาบูเรียบเรียงให้").font(.headline)
+                    Text("พูดตามสบาย เดี๋ยวซาบูเรียบเรียงหรือแปลให้").font(.headline)
                     Text("กดปุ่ม AI แทนปุ่มพูดปกติ ทุกอย่างทำในเครื่องนี้").foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 6)
-                if model.rewriting.status != .ready {
-                    LabeledContent("ต้องมีโมเดลเรียบเรียงก่อน") { ModelDownloadView(downloads: model.rewriting) }
+                if downloads.status != .ready {
+                    LabeledContent(isTranslating ? "ต้องมีโมเดลแปลก่อน" : "ต้องมีโมเดลเรียบเรียงก่อน") {
+                        ModelDownloadView(downloads: downloads)
+                    }
+                } else if isTranslating, model.rewriting.status != .ready {
+                    LabeledContent("มีโมเดลเรียบเรียงด้วยจะแปลประโยคที่พูดแก้ได้ถูกขึ้น") {
+                        ModelDownloadView(downloads: model.rewriting)
+                    }
                 }
             }
             Section("ปุ่ม AI") { AIKeyPicker(model: model) }

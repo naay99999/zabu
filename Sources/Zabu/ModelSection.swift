@@ -24,6 +24,7 @@ struct ModelDownloadView: View {
                         Button("ดาวน์โหลดใหม่ (\(size.formatted(.byteCount(style: .file))))") {
                             Task { await downloads.downloadAgain() }
                         }
+                        .disabled(downloads.isBlocked())
                         Text("ถ้าลองใหม่แล้วยังไม่ได้ ไฟล์ในเครื่องอาจเสียหาย").font(.caption).foregroundStyle(.secondary)
                     }
                 } else {
@@ -35,6 +36,10 @@ struct ModelDownloadView: View {
             VStack(alignment: .leading) {
                 Button(status == .missing ? "ดาวน์โหลด (\(downloads.size.formatted(.byteCount(style: .file))))" : "ดาวน์โหลดต่อ") {
                     downloads.start()
+                }
+                .disabled(downloads.isBlocked())
+                if downloads.isBlocked() {
+                    Text("กำลังดาวน์โหลดโมเดลอื่นอยู่").font(.caption).foregroundStyle(.secondary)
                 }
                 problem
             }

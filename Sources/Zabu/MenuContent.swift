@@ -7,11 +7,12 @@ struct MenuContent: View {
     let windows: Windows
 
     var body: some View {
-        Text(model.controller.status.label)
+        let status = model.controller.status
+        Text(status == .rewriting && model.controller.activeMode == .translate ? "กำลังแปล" : status.label)
         if model.controller.status == .ready, model.hotkeyIsActive {
             Text("กด \(Shortcut.name(of: model.settings.hotkey)) ค้างแล้วพูด หรือแตะเพื่อพูดยาว")
-            if model.aiHotkeyIsActive, model.rewriting.status == .ready {
-                Text("กด \(Shortcut.name(of: model.settings.aiHotkey)) เพื่อให้ AI เรียบเรียง")
+            if model.aiHotkeyIsActive, model.downloads(for: model.settings.rewriteMode).status == .ready {
+                Text("กด \(Shortcut.name(of: model.settings.aiHotkey)) \(model.settings.rewriteMode == .translate ? "เพื่อแปลเป็นอังกฤษ" : "เพื่อให้ AI เรียบเรียง")")
             }
         }
         if model.controller.loadFailed {

@@ -205,6 +205,9 @@ struct AboutView: View {
             Text("โมเดลเรียบเรียง").font(.headline)
             Text("Typhoon 2.5 โดย SCB 10X แปลงเป็น MLX โดย tawankri ใช้สัญญาอนุญาต Apache 2.0 ทำงานด้วย MLX และ mlx-swift-lm (MIT) กับ swift-transformers (Apache 2.0)")
             Link("ไฟล์ MLX", destination: URL(string: "https://huggingface.co/tawankri/typhoon2.5-qwen3-4b-mlx-4Bit")!)
+            Text("โมเดลแปล").font(.headline)
+            Text("ChindaMT 4B โดย iApp AI Research แปลงเป็น MLX โดย veha ใช้สัญญาอนุญาต Apache 2.0")
+            Link("ไฟล์ MLX ของ ChindaMT", destination: URL(string: "https://huggingface.co/veha/ChindaMT-4B-MLX-4bit")!)
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(24)
