@@ -11,7 +11,9 @@ let package = Package(
     ],
     targets: [
         .target(name: "ZabuCore", resources: [.process("Resources")]),
-        .target(name: "ZabuSpeech", dependencies: ["ZabuCore"]),
+        .target(name: "ZabuSpeech", dependencies: ["ZabuCore"], resources: [
+            .copy("Resources/typhoon-edge.mlmodelc"), .copy("Resources/typhoon-edge.model"),
+        ]),
         .target(name: "ZabuRewrite", dependencies: [
             "ZabuCore",
             .product(name: "MLXLLM", package: "mlx-swift-lm"),

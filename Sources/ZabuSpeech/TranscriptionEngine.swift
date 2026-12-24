@@ -1,11 +1,23 @@
 import Foundation
+import ZabuCore
+
+public struct Transcript: Sendable, Equatable {
+    public var text: String
+    /// Listed words that were written over what the model understood.
+    public var replacements: [Correction]
+
+    public init(text: String, replacements: [Correction] = []) {
+        self.text = text
+        self.replacements = replacements
+    }
+}
 
 /// Turns speech into text on this machine. Add another model by conforming to this.
 public protocol TranscriptionEngine: Sendable {
     /// Loads and warms up the model. Safe to call again.
     func prepare() async throws
     /// `samples` are 16 kHz mono, any length.
-    func transcribe(_ samples: [Float]) async throws -> String
+    func transcribe(_ samples: [Float]) async throws -> Transcript
     /// A quick, less exact version for showing text while the user speaks.
     func preview(_ samples: [Float]) async throws -> String
 }

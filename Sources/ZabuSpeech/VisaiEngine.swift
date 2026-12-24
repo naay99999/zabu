@@ -55,8 +55,8 @@ public actor VisaiEngine: TranscriptionEngine {
         self.loaded = loaded
     }
 
-    public func transcribe(_ samples: [Float]) async throws -> String {
-        try await transcribe(samples, mode: mode)
+    public func transcribe(_ samples: [Float]) async throws -> Transcript {
+        Transcript(text: try await transcribe(samples, mode: mode))
     }
 
     public func preview(_ samples: [Float]) async throws -> String {

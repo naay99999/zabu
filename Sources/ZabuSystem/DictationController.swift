@@ -274,7 +274,8 @@ extension TextInserter: TextInserting {}
             do {
                 let raw = try await engine.transcribe(samples)
                 guard run == self.run else { return }
-                (text, replacements) = cleaned(raw)
+                let cleaned = cleaned(raw.text)
+                (text, replacements) = (cleaned.text, raw.replacements + cleaned.replacements)
             } catch {
                 guard run == self.run else { return }
                 logger.error("Transcription failed: \(error)")

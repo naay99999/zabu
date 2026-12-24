@@ -1,10 +1,12 @@
 import AVFoundation
+import CoreML
 import Foundation
 import ZabuCore
 import ZabuSpeech
 
 let usage = """
     usage: zabu-eval <wavdir> --model DIR [--mode accurate|fast] [--raw] [--sentences FILE]
+           zabu-eval <wavdir> --model DIR --sentences FILE --boost LISTS [--units ne|gpu|cpu] [--texts]
            zabu-eval --rewrite CASES --model DIR --split tune|held|long [--mode prompt|polite|casual|formal]
     """
 
@@ -41,6 +43,14 @@ let mode = EngineMode(rawValue: option("--mode") ?? "accurate")
 let sentences = try option("--sentences").map {
     try String(contentsOfFile: $0, encoding: .utf8).split(separator: "\n").filter { !$0.allSatisfy(\.isWhitespace) }
 }
+let boostLists = option("--boost")
+let units: MLComputeUnits = switch option("--units") {
+case "ne": .cpuAndNeuralEngine
+case "cpu": .cpuOnly
+default: .cpuAndGPU
+}
+let showsTexts = arguments.contains("--texts")
+arguments.removeAll { $0 == "--texts" }
 let raw = arguments.contains("--raw")
 arguments.removeAll { $0 == "--raw" }
 guard let model, let mode, arguments.count == 1 else { fail(usage) }
@@ -59,12 +69,20 @@ let vocabulary = Vocabulary(user: [], builtIn: try DevVocabulary.load(), disable
 let clock = ContinuousClock()
 print("load \(try await clock.measure { try await engine.prepare() })")
 
+if let boostLists {
+    guard let sentences else { fail(usage) }
+    try await evaluateBoosting(
+        listsFile: boostLists, engine: engine, recordings: wavs.map { ($0.lastPathComponent, try readWav($0)) },
+        sentences: sentences.map(String.init), units: units, showsTexts: showsTexts)
+    exit(0)
+}
+
 var times: [Double] = []
 var found = 0, total = 0
 for (i, wav) in wavs.enumerated() {
     let samples = try readWav(wav)
     var text = ""
-    let elapsed = try await clock.measure { text = try await engine.transcribe(samples) }
+    let elapsed = try await clock.measure { text = try await engine.transcribe(samples).text }
     times.append(elapsed / .milliseconds(1))
     if !raw { text = vocabulary.apply(to: FillerFilter.apply(to: text)) }
     print("\(wav.lastPathComponent) \(Int(times[i])) ms  \(text)")

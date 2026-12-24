@@ -15,7 +15,7 @@ import ZabuCore
     func matchesReference(mode: EngineMode, name: String) async throws {
         await Self.engine.setMode(mode)
         for (stem, reference) in try LocalAssets.references(name).sorted(by: { $0.key < $1.key }) {
-            let text = try await Self.engine.transcribe(LocalAssets.wav(stem))
+            let text = try await Self.engine.transcribe(LocalAssets.wav(stem)).text
             #expect(text == reference.text, "\(name) \(stem)")
         }
     }
@@ -27,7 +27,7 @@ import ZabuCore
             audio += try LocalAssets.wav(stem) + [Float](repeating: 0, count: 16000)
         }
         #expect(audio.count > 480_000)
-        let text = try await Self.engine.transcribe(audio)
+        let text = try await Self.engine.transcribe(audio).text
         #expect(text.contains("logic") && text.contains("status"))
     }
 
@@ -38,7 +38,7 @@ import ZabuCore
     }
 
     @Test func emptyAudioIsEmptyText() async throws {
-        #expect(try await Self.engine.transcribe([]) == "")
+        #expect(try await Self.engine.transcribe([]).text == "")
     }
 
     @Test func cancellationThrows() async throws {

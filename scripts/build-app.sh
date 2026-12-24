@@ -15,7 +15,7 @@ app=build/Zabu.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin/Zabu" "$app/Contents/MacOS/"
-cp -R "$bin/Zabu_ZabuCore.bundle" "$app/Contents/Resources/"
+cp -R "$bin/Zabu_ZabuCore.bundle" "$bin/Zabu_ZabuSpeech.bundle" "$app/Contents/Resources/"
 cp -c "$metallib" "$app/Contents/Resources/mlx.metallib"
 # MLX looks next to the binary.
 ln -s ../Resources/mlx.metallib "$app/Contents/MacOS/mlx.metallib"

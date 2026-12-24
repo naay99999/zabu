@@ -15,9 +15,12 @@ private actor FakeEngine: TranscriptionEngine {
     func repair() { prepareFails = false }
 
     func prepare() async throws { if prepareFails { throw Failure() } }
-    func transcribe(_ samples: [Float]) async throws -> String {
+    private var boosted: [Correction] = []
+    func willBoost(_ replacements: [Correction]) { boosted = replacements }
+    func transcribe(_ samples: [Float]) async throws -> Transcript {
         calls += 1
-        return try await withCheckedThrowingContinuation { waiting.append($0) }
+        let text = try await withCheckedThrowingContinuation { waiting.append($0) }
+        return Transcript(text: text, replacements: boosted)
     }
     private(set) var previews: [Int] = []
     var previewText: [String] = []
@@ -633,6 +636,17 @@ private actor FakeRewriter: TextRewriter {
         #expect(world.entries.map(\.transcript) == ["commit"])
         #expect(world.entries.first?.replacements == [Correction(heard: "คอมมิต", wanted: "commit")])
         #expect(world.entries.first?.rewrite == nil && world.entries.first?.mode == nil)
+    }
+
+    /// Teaching from the history has to change the words the first model really understood.
+    @Test func boostedWordsAreReportedBeforeTheVocabularys() async {
+        let c = await makeController()
+        await engine.willBoost([Correction(heard: "ดีพอย", wanted: "deploy")])
+        hold(c)
+        await engine.answer(.success("คอมมิตแล้ว deploy"))
+        await c.work?.value
+        #expect(world.entries.first?.replacements
+            == [Correction(heard: "ดีพอย", wanted: "deploy"), Correction(heard: "คอมมิต", wanted: "commit")])
     }
 
     @Test func aiRunReportsBothTexts() async {
