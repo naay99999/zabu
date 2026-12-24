@@ -15,7 +15,7 @@ struct MenuContent: View {
             }
         }
         if model.controller.loadFailed {
-            Button("ลองโหลดโมเดลอีกครั้ง") { Task { await model.controller.load() } }
+            Button("ลองโหลดโมเดลอีกครั้ง") { Task { await model.loadSpeech() } }
             Text("ถ้ายังไม่ได้ ให้ลบแล้วดาวน์โหลดใหม่ในหน้าตั้งค่า แท็บโมเดล")
         }
         if model.settingsNotSaved { Text(SettingsProblem.text) }

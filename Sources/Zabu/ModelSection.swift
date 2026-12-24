@@ -20,6 +20,12 @@ struct ModelDownloadView: View {
                         Label("โหลดไม่สำเร็จ", systemImage: "exclamationmark.triangle").foregroundStyle(.red)
                         Button("ลองใหม่", action: retryLoading)
                     }
+                    if let size = downloads.sizeToDownloadAgain {
+                        Button("ดาวน์โหลดใหม่ (\(size.formatted(.byteCount(style: .file))))") {
+                            Task { await downloads.downloadAgain() }
+                        }
+                        Text("ถ้าลองใหม่แล้วยังไม่ได้ ไฟล์ในเครื่องอาจเสียหาย").font(.caption).foregroundStyle(.secondary)
+                    }
                 } else {
                     Label("ดาวน์โหลดแล้ว", systemImage: "checkmark.circle.fill")
                 }

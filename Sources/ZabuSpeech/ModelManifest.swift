@@ -4,6 +4,8 @@ public struct ModelFile: Sendable, Equatable {
     public let path: String
     public let size: Int64
     public let sha256: String
+    /// Core ML turns packages into a compiled model and never reads them again.
+    var isOnlyForCompiling: Bool { path.contains(".mlpackage/") }
 }
 
 /// A fixed set of files at a fixed revision, so every install gets the same model.

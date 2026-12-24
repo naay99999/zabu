@@ -49,4 +49,49 @@ import ZabuSpeech
         guard case .failed = model.state else { Issue.record("\(model.state)"); return }
         #expect(model.status == .missing)
     }
+
+    /// A speech model whose sources were removed after it had been compiled.
+    private func shrunkSpeechStore() async throws -> ModelStore {
+        let store = ModelStore(root: root, manifest: .visaiOffline)
+        for file in ModelManifest.visaiOffline.files {
+            let url = store.modelDirectory.appending(path: file.path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            FileManager.default.createFile(atPath: url.path, contents: nil)
+            let handle = try FileHandle(forWritingTo: url)
+            try handle.truncate(atOffset: UInt64(file.size))
+            try handle.close()
+        }
+        for name in ["encoder_w8", "decoder_cross_w8", "decoder_step_w8"] {
+            let folder = store.compiledCache.appending(path: "\(name).mlmodelc")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data("not a model".utf8).write(to: folder.appending(path: "model.mil"))
+        }
+        return store
+    }
+
+    @Test func removesTheSourcesOnRequest() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let speech = ModelDownloads(store: try await shrunkSpeechStore())
+        await speech.refresh()
+        #expect(speech.sizeToDownloadAgain == nil)
+        await speech.discardSources()
+        #expect(speech.status == .ready)
+        #expect(speech.sizeToDownloadAgain == 339_936_462)
+        #expect(!FileManager.default.fileExists(atPath: root.appending(path: "visai-offline/encoder_w8.mlpackage").path))
+    }
+
+    @Test func aDamagedModelDownloadsNothingByItself() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try await shrunkSpeechStore().discardSources()
+        let folder = root.deletingLastPathComponent().appending(path: "app-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: root, to: folder.appending(path: "Models"))
+        let model = AppModel(folder: folder)
+        await model.speech.refresh()
+        await model.loadSpeech()
+        #expect(model.controller.loadFailed)
+        #expect(model.speech.state == .idle && model.speech.status == .ready)
+        #expect(model.speech.sizeToDownloadAgain == 339_936_462)
+    }
 }

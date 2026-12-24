@@ -131,6 +131,7 @@ extension TextInserter: TextInserting {}
 
     /// Stays true while a notice covers the status.
     public var loadFailed: Bool { model == .failed }
+    public var isLoaded: Bool { model == .loaded }
 
     /// Can be called again after a failure.
     public func load() async {

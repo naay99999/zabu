@@ -195,4 +195,126 @@ final class FakeServer: URLProtocol, @unchecked Sendable {
         #expect(!FileManager.default.fileExists(atPath: store.compiledCache.path))
         try await store.delete()
     }
+
+    // MARK: Compiled copy
+
+    private static let packaged = [
+        "enc.mlpackage/weights.bin": Data("0123456789".utf8), "enc.mlpackage/Manifest.json": Data("{}".utf8),
+        "tokenizer.model": Data("hello".utf8),
+    ]
+    private func packagedStore(revision: String = "r1", files: [String: Data] = packaged) -> ModelStore {
+        FakeServer.hosts.withLock { hosts in
+            var state = hosts[host] ?? .init()
+            for (path, data) in files { state.files["\(revision)/\(path)"] = data }
+            hosts[host] = state
+        }
+        let manifest = ModelManifest(
+            baseURL: URL(string: "https://\(host)/\(revision)/")!,
+            files: files.sorted { $0.key < $1.key }.map { path, data in
+                ModelFile(path: path, size: Int64(data.count),
+                          sha256: SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined())
+            })
+        return ModelStore(root: root, folder: "visai-offline", keepsCompiledCopy: true, manifest: manifest,
+                          session: FakeServer.session(), availableBytes: { .max })
+    }
+    /// What the engine leaves behind after loading.
+    private func compile(_ store: ModelStore, _ content: String = "compiled weights") throws {
+        let folder = store.compiledCache.appending(path: "enc.mlmodelc/weights")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(content.utf8).write(to: folder.appending(path: "weight.bin"))
+    }
+    private func hasSources(_ store: ModelStore) -> Bool {
+        FileManager.default.fileExists(atPath: store.modelDirectory.appending(path: "enc.mlpackage").path)
+    }
+    private func shrunk() async throws -> ModelStore {
+        let store = packagedStore()
+        try await store.download { _ in }
+        try compile(store)
+        try await store.discardSources()
+        return store
+    }
+
+    @Test func sourcesCanGoOnceTheModelIsCompiled() async throws {
+        defer { cleanUp() }
+        let store = packagedStore()
+        try await store.download { _ in }
+        try compile(store)
+        let before = await store.sizeOnDisk()
+        try await store.discardSources()
+        #expect(!hasSources(store) && read(store, "tokenizer.model") != nil)
+        #expect(await store.status() == .ready)
+        #expect(await store.sizeOnDisk() < before)
+        #expect(await packagedStore().status() == .ready)
+    }
+    @Test func sourcesStayWhileNothingIsCompiled() async throws {
+        defer { cleanUp() }
+        let store = packagedStore()
+        try await store.download { _ in }
+        await #expect(throws: (any Error).self) { try await store.discardSources() }
+        #expect(hasSources(store))
+        #expect(await store.status() == .ready)
+    }
+    @Test func sourcesStayWhenTheNoteCannotBeWritten() async throws {
+        defer { cleanUp() }
+        let store = packagedStore()
+        try await store.download { _ in }
+        try compile(store)
+        // A folder in its place.
+        try FileManager.default.createDirectory(
+            at: store.compiledCache.appending(path: "compiled.json/x"), withIntermediateDirectories: true)
+        await #expect(throws: (any Error).self) { try await store.discardSources() }
+        #expect(hasSources(store))
+        #expect(await store.status() == .ready)
+    }
+    @Test func anInterruptedCleanUpIsFinishedLater() async throws {
+        defer { cleanUp() }
+        let store = try await shrunk()
+        // As if the app had quit after the note and before the last file.
+        let left = store.modelDirectory.appending(path: "enc.mlpackage")
+        try FileManager.default.createDirectory(at: left, withIntermediateDirectories: true)
+        try Data("0123".utf8).write(to: left.appending(path: "weights.bin"))
+        #expect(await store.status() == .ready)
+        try await store.discardSources()
+        #expect(!hasSources(store))
+        #expect(await store.status() == .ready)
+    }
+    @Test(arguments: [nil, "short"]) func aDamagedCompiledModelNeedsItsSourcesAgain(content: String?) async throws {
+        defer { cleanUp() }
+        let store = try await shrunk()
+        if let content { try compile(store, content) } else {
+            try FileManager.default.removeItem(at: store.compiledCache.appending(path: "enc.mlmodelc"))
+        }
+        #expect(await store.status() == .partial(5))
+        // Only the sources are missing on the server too, so fetching anything else would fail.
+        server { $0.files["r1/tokenizer.model"] = nil }
+        try await store.download { _ in }
+        #expect(await store.status() == .ready)
+        #expect(hasSources(store))
+        // The damaged copy must not be loaded instead of the new files.
+        #expect(!FileManager.default.fileExists(atPath: store.compiledCache.appending(path: "enc.mlmodelc").path))
+    }
+    @Test func anotherRevisionIsNotReady() async throws {
+        defer { cleanUp() }
+        _ = try await shrunk()
+        #expect(await packagedStore(revision: "r2").status() == .partial(5))
+    }
+    @Test func downloadingAgainStartsFromTheSources() async throws {
+        defer { cleanUp() }
+        let store = try await shrunk()
+        #expect(await store.sizeToDownloadAgain() == 12)
+        try await store.discardCompiled()
+        #expect(await store.status() == .partial(5))
+        try await store.download { _ in }
+        #expect(await store.sizeToDownloadAgain() == nil)
+        #expect(await store.status() == .ready)
+    }
+    @Test func aModelWithoutCompiledFilesKeepsEverything() async throws {
+        defer { cleanUp() }
+        let store = makeStore(folder: "plain", keepsCompiledCopy: false)
+        try await store.download { _ in }
+        try await store.discardSources()
+        #expect(await store.status() == .ready)
+        #expect(read(store, "a/weights.bin") != nil)
+        #expect(await store.sizeToDownloadAgain() == nil)
+    }
 }

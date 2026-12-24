@@ -100,7 +100,7 @@ import ZabuSystem
         controller.onNotice = { CharacterPanel.announce($0) }
         controller.onEntry = { [weak self] in self?.remember($0) }
         controller.onRewriterMissing = { [weak self] in self?.showModels?() }
-        speech.onReady = { [controller] in await controller.load() }
+        speech.onReady = { [weak self] in await self?.loadSpeech() }
         speech.willDelete = { [controller, engine] in
             controller.unload()
             await engine.unload()
@@ -151,7 +151,12 @@ import ZabuSystem
         }
         await rewriting.refresh()
         await speech.refresh()
-        if speech.status == .ready { await controller.load() }
+        if speech.status == .ready { await loadSpeech() }
+    }
+
+    func loadSpeech() async {
+        await controller.load()
+        if controller.isLoaded { await speech.discardSources() }
     }
 
     /// Gives the mic key back. Safe to call more than once.

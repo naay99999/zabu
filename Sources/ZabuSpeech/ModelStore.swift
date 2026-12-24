@@ -54,7 +54,8 @@ public actor ModelStore {
     }
 
     public func status() -> Status {
-        if manifest.files.allSatisfy(isComplete) { return .ready }
+        let isCompiled = hasCompiledModel()
+        if manifest.files.allSatisfy({ isComplete($0) || (isCompiled && $0.isOnlyForCompiling) }) { return .ready }
         let bytes = downloadedBytes()
         return bytes == 0 ? .missing : .partial(bytes)
     }
@@ -80,9 +81,13 @@ public actor ModelStore {
         let needed = spaceNeeded()
         if let available = availableBytes(), available < needed { throw ModelStoreError.notEnoughDisk(needed: needed) }
 
+        let isCompiled = hasCompiledModel()
+        // A damaged or older copy would be loaded instead of the new files.
+        if !isCompiled, FileManager.default.fileExists(atPath: noteURL.path) { try discardCompiled() }
+
         var finished: Int64 = 0
         for file in manifest.files {
-            if !isComplete(file) {
+            if !isComplete(file), !(isCompiled && file.isOnlyForCompiling) {
                 let base = finished
                 try await fetch(file) { progress(base + $0) }
             }
@@ -95,6 +100,64 @@ public actor ModelStore {
         for url in [modelDirectory, compiledCache] where FileManager.default.fileExists(atPath: url.path) {
             try FileManager.default.removeItem(at: url)
         }
+    }
+
+    // MARK: Compiled copy
+
+    /// Written before the sources go, so that a compiled model without sources can be told from a damaged one.
+    private struct Note: Codable, Equatable { let revision: String, sizes: [String: Int64] }
+
+    private var noteURL: URL { compiledCache.appending(path: "compiled.json") }
+
+    private var packages: Set<String> {
+        Set(manifest.files.filter(\.isOnlyForCompiling).map { String($0.path.prefix { $0 != "/" }) })
+    }
+
+    /// What is in the compiled folder now. Nil when a model is missing.
+    private func currentNote() -> Note? {
+        var sizes: [String: Int64] = [:]
+        for package in packages {
+            let name = URL(filePath: package).deletingPathExtension().lastPathComponent + ".mlmodelc"
+            let files = FileManager.default.enumerator(
+                at: compiledCache.appending(path: name), includingPropertiesForKeys: [.fileSizeKey],
+                options: .skipsHiddenFiles)
+            let size = (files?.allObjects as? [URL] ?? []).reduce(Int64(0)) {
+                $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+            }
+            guard size > 0 else { return nil }
+            sizes[name] = size
+        }
+        return sizes.isEmpty ? nil : Note(revision: manifest.baseURL.absoluteString, sizes: sizes)
+    }
+
+    private func hasCompiledModel() -> Bool {
+        guard let data = try? Data(contentsOf: noteURL), let note = try? JSONDecoder().decode(Note.self, from: data)
+        else { return false }
+        return note == currentNote()
+    }
+
+    /// Frees the space of the files that were only needed for compiling. Call it after the compiled model has loaded.
+    public func discardSources() throws {
+        guard !packages.isEmpty else { return }
+        if !hasCompiledModel() {
+            guard status() == .ready, let note = currentNote() else { throw CocoaError(.fileNoSuchFile) }
+            try JSONEncoder().encode(note).write(to: noteURL, options: .atomic)
+        }
+        for package in packages {
+            let url = modelDirectory.appending(path: package)
+            if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+        }
+    }
+
+    /// For a compiled model that does not load. The next download fetches its sources again.
+    public func discardCompiled() throws {
+        if FileManager.default.fileExists(atPath: compiledCache.path) { try FileManager.default.removeItem(at: compiledCache) }
+    }
+
+    /// Nil while the sources are there, because then the model can be compiled again without a download.
+    public func sizeToDownloadAgain() -> Int64? {
+        let missing = manifest.files.filter { $0.isOnlyForCompiling && !isComplete($0) }
+        return missing.isEmpty || status() != .ready ? nil : missing.reduce(0) { $0 + $1.size }
     }
 
     private func fetch(_ file: ModelFile, progress: (Int64) -> Void) async throws {
@@ -153,8 +216,9 @@ public actor ModelStore {
     }
 
     private func downloadedBytes() -> Int64 {
-        manifest.files.reduce(0) { total, file in
-            total + (isComplete(file) ? file.size : min(size(of: partURL(file)) ?? 0, file.size))
+        let isCompiled = hasCompiledModel()
+        return manifest.files.reduce(0) { total, file in
+            total + (isComplete(file) || (isCompiled && file.isOnlyForCompiling) ? file.size : min(size(of: partURL(file)) ?? 0, file.size))
         }
     }
 

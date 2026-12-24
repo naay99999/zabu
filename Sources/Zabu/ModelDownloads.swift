@@ -13,11 +13,13 @@ import ZabuSpeech
     private(set) var state = State.idle
     private(set) var status = ModelStore.Status.missing
     private(set) var sizeOnDisk: Int64 = 0
+    /// Set when a damaged model could only be repaired by downloading this much.
+    private(set) var sizeToDownloadAgain: Int64?
     var size: Int64 { store.manifest.totalSize }
 
     /// Called when a download has finished.
     @ObservationIgnored var onReady: (() async -> Void)?
-    /// Has to let go of the files.
+    /// Has to let go of the files, which are about to be deleted.
     @ObservationIgnored var willDelete: (() async -> Void)?
 
     @ObservationIgnored private let store: ModelStore
@@ -30,6 +32,7 @@ import ZabuSpeech
     func refresh() async {
         status = await store.status()
         sizeOnDisk = await store.sizeOnDisk()
+        sizeToDownloadAgain = await store.sizeToDownloadAgain()
     }
 
     func start() {
@@ -54,6 +57,22 @@ import ZabuSpeech
             state = result
             if status == .ready { await onReady?() }
         }
+    }
+
+    /// Frees the space of files that are not needed any more. Call it once the model has loaded.
+    func discardSources() async {
+        guard task == nil else { return }
+        // Failing only costs space, and the next start tries again.
+        try? await store.discardSources()
+        await refresh()
+    }
+
+    /// For a model that no longer loads.
+    func downloadAgain() async {
+        await willDelete?()
+        try? await store.discardCompiled()
+        await refresh()
+        start()
     }
 
     func cancel() {

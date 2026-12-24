@@ -10,7 +10,7 @@ struct ModelsSettings: View {
             Section {
                 ModelRow(
                     name: "VISAI OpenSpeech", use: "ถอดเสียงพูด จำเป็นสำหรับทุกอย่าง", downloads: model.speech,
-                    retryLoading: model.controller.loadFailed ? { Task { await model.controller.load() } } : nil)
+                    retryLoading: model.controller.loadFailed ? { Task { await model.loadSpeech() } } : nil)
                 Picker("โหมด", selection: Binding(get: { model.settings.mode }, set: { mode in model.update { $0.mode = mode } })) {
                     Text("ละเอียด (แนะนำ)").tag(EngineMode.accurate)
                     Text("เร็ว").tag(EngineMode.fast)
