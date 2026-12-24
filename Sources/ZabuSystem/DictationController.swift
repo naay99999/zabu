@@ -71,6 +71,10 @@ extension TextInserter: TextInserting {}
     @ObservationIgnored public var onRewriterMissing: (() -> Void)?
     /// Called for everything that was understood, except in password fields.
     @ObservationIgnored public var onEntry: ((HistoryEntry) -> Void)?
+    /// Asked when a recording starts. What it returns gets the text instead of the app in front, and `onEntry` does not.
+    @ObservationIgnored public var receiver: (() -> ((HistoryEntry) -> Void)?)?
+    /// Of the current run.
+    @ObservationIgnored private var receive: ((HistoryEntry) -> Void)?
 
     public init(
         engine: any TranscriptionEngine, recorder: any Recording, inserter: any TextInserting,
@@ -167,6 +171,7 @@ extension TextInserter: TextInserting {}
                 return
             }
             mode = purpose == .rewrite ? settings().rewriteMode : nil
+            receive = receiver?()
         }
         let wasActive = isActive
         handle(.press(time ?? now()))
@@ -271,7 +276,7 @@ extension TextInserter: TextInserting {}
             return
         }
         let started = now()
-        let mode = mode
+        let mode = mode, receive = receive
         let isSecure = inserter.focusIsSecure()
         work = Task {
             let text: String, replacements: [Correction]
@@ -294,15 +299,18 @@ extension TextInserter: TextInserting {}
                 result = await rewritten(text, mode: mode, run: run)
                 guard run == self.run else {
                     // The user stopped the rewriting, but what they said is still worth finding again.
-                    if !isSecure { onEntry?(HistoryEntry(transcript: text, replacements: replacements)) }
+                    if receive == nil, !isSecure { onEntry?(HistoryEntry(transcript: text, replacements: replacements)) }
                     return
                 }
             }
-            if !isSecure, !inserter.focusIsSecure() {
-                onEntry?(HistoryEntry(
-                    transcript: text, replacements: replacements, rewrite: result.isRewrite ? result.text : nil,
-                    mode: result.isRewrite ? mode : nil, ending: result.ending))
+            let entry = HistoryEntry(
+                transcript: text, replacements: replacements, rewrite: result.isRewrite ? result.text : nil,
+                mode: result.isRewrite ? mode : nil, ending: result.ending)
+            if let receive {
+                finish(run, notice: result.notice)
+                return receive(entry)
             }
+            if !isSecure, !inserter.focusIsSecure() { onEntry?(entry) }
             // The next dictation may start while the clipboard is being restored.
             finish(run, notice: result.notice)
             if case .clipboardOnly = await inserter.insert(result.text, targetPID: target) {

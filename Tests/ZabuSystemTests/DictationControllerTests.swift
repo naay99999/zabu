@@ -801,4 +801,71 @@ private actor FakeRewriter: TextRewriter {
         await work?.value
         #expect(world.entries.isEmpty)
     }
+
+    // MARK: A receiver instead of the app
+
+    @Test func aReceiverGetsTheTextInsteadOfTheApp() async {
+        let controller = await makeController()
+        var received: [HistoryEntry] = []
+        controller.receiver = { { received.append($0) } }
+        hold(controller)
+        await engine.answer(.success("สร้างบ้านใหม่"))
+        await controller.work?.value
+        #expect(received.map(\.transcript) == ["สร้างบ้านใหม่"])
+        #expect(inserter.inserted.isEmpty && world.entries.isEmpty)
+        #expect(controller.status == .ready)
+    }
+
+    @Test func theReceiverIsChosenWhenTalkingStarts() async {
+        let controller = await makeController()
+        var received = 0
+        controller.receiver = { { _ in received += 1 } }
+        controller.press()
+        controller.receiver = { nil }
+        world.time += 1
+        controller.release()
+        await engine.answer(.success("ทดลอง"))
+        await controller.work?.value
+        #expect(received == 1)
+        #expect(inserter.inserted.isEmpty)
+        // The next one is pasted again.
+        hold(controller)
+        await engine.answer(.success("ทดลอง"))
+        await controller.work?.value
+        #expect(received == 1)
+        #expect(inserter.inserted.count == 1 && world.entries.count == 1)
+    }
+
+    @Test func cancellingTellsTheReceiverNothing() async {
+        let controller = await makeController()
+        var received = 0
+        controller.receiver = { { _ in received += 1 } }
+        hold(controller)
+        let transcribing = controller.work
+        controller.cancel()
+        await engine.answer(.success("ทดลอง"))
+        await transcribing?.value
+        hold(controller, .rewrite)
+        await engine.answer(.success("ทดลอง"))
+        while await rewriter.asked.isEmpty { await Task.yield() }
+        let rewriting = controller.work
+        controller.cancel()
+        await rewriter.answer(.success("ทดลองแล้ว"))
+        await rewriting?.value
+        #expect(received == 0)
+        #expect(inserter.inserted.isEmpty && world.entries.isEmpty)
+    }
+
+    @Test func aReceiverAlsoGetsTheRewrite() async {
+        let controller = await makeController()
+        var received: [HistoryEntry] = []
+        controller.receiver = { { received.append($0) } }
+        hold(controller, .rewrite)
+        await engine.answer(.success("ช่วยแก้หน้า login หน่อย"))
+        await rewriter.answer(.success("แก้หน้า login"))
+        await controller.work?.value
+        #expect(received.map(\.transcript) == ["ช่วยแก้หน้า login หน่อย"])
+        #expect(received.map(\.rewrite) == ["แก้หน้า login"])
+        #expect(inserter.inserted.isEmpty)
+    }
 }
