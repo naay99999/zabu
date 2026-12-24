@@ -87,7 +87,7 @@ import ZabuSystem
         settingsBox = current
         controller = DictationController(
             engine: engine, recorder: recorder, inserter: TextInserter(), settings: { current.value },
-            rewriter: rewriter, rewriterStatus: { rewriting.status == .ready ? .ready : .missing })
+            rewriter: rewriter, rewriterStatus: { _ in rewriting.status == .ready ? .ready : .missing })
 
         character = CharacterPanel(stage: CharacterStage { [controller] in controller.level() })
 

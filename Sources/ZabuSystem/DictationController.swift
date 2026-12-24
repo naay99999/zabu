@@ -40,7 +40,8 @@ extension TextInserter: TextInserting {}
     private let now: () -> TimeInterval
     private let liveInterval: Duration
     private let rewriter: any TextRewriter
-    private let rewriterStatus: () -> RewriterStatus
+    private let rewriterStatus: (RewriteMode) -> RewriterStatus
+    private let examples: (RewriteMode, PoliteEnding) -> [RewriteExample]
     private let rewriteLimit: (String, RewriteMode) -> Duration
     private let slowAfter: Duration
     private let devVocabulary = (try? DevVocabulary.load()) ?? []
@@ -77,7 +78,8 @@ extension TextInserter: TextInserting {}
         frontmostPID: @escaping () -> pid_t? = { NSWorkspace.shared.frontmostApplication?.processIdentifier },
         now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
         liveInterval: Duration = .milliseconds(500),
-        rewriter: any TextRewriter, rewriterStatus: @escaping () -> RewriterStatus,
+        rewriter: any TextRewriter, rewriterStatus: @escaping (RewriteMode) -> RewriterStatus,
+        examples: @escaping (RewriteMode, PoliteEnding) -> [RewriteExample] = { _, _ in [] },
         rewriteLimit: @escaping (String, RewriteMode) -> Duration = RewritePrompt.timeLimit, slowAfter: Duration = .seconds(5)
     ) {
         self.engine = engine
@@ -89,6 +91,7 @@ extension TextInserter: TextInserting {}
         self.liveInterval = liveInterval
         self.rewriter = rewriter
         self.rewriterStatus = rewriterStatus
+        self.examples = examples
         self.rewriteLimit = rewriteLimit
         self.slowAfter = slowAfter
     }
@@ -158,8 +161,8 @@ extension TextInserter: TextInserting {}
     public func press(_ purpose: Purpose = .dictate, at time: TimeInterval? = nil) {
         if !isActive {
             // Without the speech model there is something more basic to say.
-            if purpose == .rewrite, machine.isReady, rewriterStatus() == .missing {
-                show("ต้องดาวน์โหลดโมเดลเรียบเรียงก่อน")
+            if purpose == .rewrite, machine.isReady, rewriterStatus(settings().rewriteMode) == .missing {
+                show(settings().rewriteMode == .translate ? "ต้องดาวน์โหลดโมเดลแปลก่อน" : "ต้องดาวน์โหลดโมเดลเรียบเรียงก่อน")
                 onRewriterMissing?()
                 return
             }
@@ -317,8 +320,9 @@ extension TextInserter: TextInserting {}
 
     /// Never fails: whatever goes wrong, the user gets the words they said.
     private func rewritten(_ text: String, mode: RewriteMode, run: Int) async -> Rewritten {
+        let verb = mode == .translate ? "แปล" : "เรียบเรียง"
         guard RewritePrompt.fits(text, mode: mode) else {
-            return Rewritten(text: text, notice: "ยาวเกินกว่าจะเรียบเรียงได้ทัน วางข้อความเดิมให้แล้ว")
+            return Rewritten(text: text, notice: "ยาวเกินกว่าจะ\(verb)ได้ทัน วางข้อความเดิมให้แล้ว")
         }
         let started = now()
         isSlow = false
@@ -332,23 +336,30 @@ extension TextInserter: TextInserting {}
             if run == self.run { isRewriting = false }
         }
         do {
-            try await rewriter.prepare(for: mode)
-            let request = RewriteRequest(text: text, mode: mode, ending: settings().politeEnding)
+            // Another model may have to finish and leave first.
+            let preparing = Task { [rewriter] in try await rewriter.prepare(for: mode) }
+            defer { preparing.cancel() }
+            try await preparing.value(within: .seconds(30))
+            let ending = settings().politeEnding
+            let request = RewriteRequest(text: text, mode: mode, ending: ending, examples: examples(mode, ending))
             let writing = Task { [rewriter] in try await rewriter.rewrite(request) }
             defer { writing.cancel() }
             let answer = try await writing.value(within: rewriteLimit(text, mode))
             logger.info("Rewrote \(text.count) characters in \(self.now() - started, format: .fixed(precision: 3)) s")
             switch RewriteCheck.judge(original: text, result: answer.text, mode: mode) {
-            case .good(let result): return Rewritten(text: result, isRewrite: true)
+            case .good(let result):
+                return Rewritten(
+                    text: result, isRewrite: true, notice: answer.mayKeepCorrection ? "มีการพูดแก้ ตรวจอีกครั้ง" : nil)
             case .checkWords(let result, let words):
-                let notice = "ตรวจอีกครั้ง: " + words.prefix(4).joined(separator: ", ")
+                let notice = (answer.mayKeepCorrection ? "มีการพูดแก้ " : "") + "ตรวจอีกครั้ง: "
+                    + words.prefix(4).joined(separator: ", ")
                 return Rewritten(text: result, isRewrite: true, notice: notice)
             case .unusable: logger.error("The rewrite was not usable")
             }
         } catch {
             logger.error("Rewriting failed: \(error)")
         }
-        return Rewritten(text: text, notice: "เรียบเรียงไม่สำเร็จ วางข้อความเดิมให้แล้ว")
+        return Rewritten(text: text, notice: "\(verb)ไม่สำเร็จ วางข้อความเดิมให้แล้ว")
     }
 
     private func finish(_ run: Int, notice: String? = nil) {

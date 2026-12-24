@@ -49,4 +49,9 @@ import Testing
         #expect(badge(.listening(handsFree: true)) == "กันเอง" && badge(.transcribing) == "กันเอง")
         #expect(badge(.notice("x")) == nil && on(.transcribing)?.badge == nil)
     }
+
+    @Test func saysThatItIsTranslating() {
+        let shown = Presentation.on(.rewriting(.translate, isSlow: false), keyName: "F5", showsCharacter: true)
+        #expect(shown?.message == "กำลังแปล" && shown?.badge == "แปลอังกฤษ")
+    }
 }

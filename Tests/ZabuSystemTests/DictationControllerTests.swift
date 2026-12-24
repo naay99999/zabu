@@ -101,7 +101,8 @@ private actor FakeRewriter: TextRewriter {
     private let inserter = FakeInserter()
     private final class World {
         var pid: pid_t? = 5; var time = 0.0; var settings = UserSettings()
-        var rewriterStatus = RewriterStatus.ready
+        var missingModes: Set<RewriteMode> = []
+        var examples: [RewriteExample] = []
         var entries: [HistoryEntry] = [], missing = 0
     }
     private let world = World()
@@ -112,7 +113,8 @@ private actor FakeRewriter: TextRewriter {
         let controller = DictationController(
             engine: engine ?? self.engine, recorder: recorder, inserter: inserter,
             settings: { [world] in world.settings }, frontmostPID: { [world] in world.pid }, now: { [world] in world.time },
-            liveInterval: .milliseconds(5), rewriter: rewriter, rewriterStatus: { [world] in world.rewriterStatus },
+            liveInterval: .milliseconds(5), rewriter: rewriter, rewriterStatus: { [world] in world.missingModes.contains($0) ? .missing : .ready },
+            examples: { [world] mode, ending in world.examples.filter { $0.mode == mode && $0.ending == ending } },
             rewriteLimit: { _, _ in rewriteLimit }, slowAfter: slowAfter)
         controller.onEntry = { [world] in world.entries.append($0) }
         controller.onRewriterMissing = { [world] in world.missing += 1 }
@@ -396,7 +398,7 @@ private actor FakeRewriter: TextRewriter {
         let c = DictationController(
             engine: engine, recorder: recorder, inserter: inserter,
             settings: { UserSettings() }, frontmostPID: { 5 }, now: { 0 }, rewriter: rewriter,
-            rewriterStatus: { .ready })
+            rewriterStatus: { _ in .ready })
         #expect(c.status == .needsSetup)
         c.press()
         #expect(recorder.starts == 0)
@@ -581,7 +583,7 @@ private actor FakeRewriter: TextRewriter {
     }
 
     @Test func missingModelDoesNotRecord() async {
-        world.rewriterStatus = .missing
+        world.missingModes = [.prompt, .polite, .casual, .formal]
         let c = await makeController()
         hold(c, .rewrite)
         #expect(recorder.starts == 0 && world.missing == 1 && !c.isActive)
@@ -630,6 +632,92 @@ private actor FakeRewriter: TextRewriter {
         await speakToAI(c)
         #expect(c.activity == .rewriting(.prompt, isSlow: false))
         c.cancel()
+    }
+
+    // MARK: Translating
+
+    @Test func translateModePastesEnglishAndKeepsTheThai() async {
+        world.settings.rewriteMode = .translate
+        let c = await makeController()
+        await speakToAI(c)
+        #expect(c.activity == .rewriting(.translate, isSlow: false))
+        #expect(await rewriter.prepared.allSatisfy { $0 == .translate })
+        await rewriter.answer(.success("Fix the commit"))
+        await c.work?.value
+        #expect(inserter.inserted.map(\.text) == ["Fix the commit"])
+        #expect(world.entries.map(\.transcript) == ["แก้ commit"])
+        #expect(world.entries.first?.rewrite == "Fix the commit" && world.entries.first?.mode == .translate)
+        #expect(c.status == .ready)
+    }
+
+    @Test func missingTranslatorDoesNotRecord() async {
+        world.missingModes = [.translate]
+        world.settings.rewriteMode = .translate
+        let c = await makeController()
+        hold(c, .rewrite)
+        #expect(recorder.starts == 0 && world.missing == 1)
+        #expect(c.status == .notice("ต้องดาวน์โหลดโมเดลแปลก่อน"))
+        world.settings.rewriteMode = .prompt
+        c.press(.rewrite)
+        #expect(recorder.starts == 1 && world.missing == 1)
+        c.cancel()
+    }
+
+    @Test(arguments: [("Fix the commit", "มีการพูดแก้ ตรวจอีกครั้ง"), ("Fix it", "มีการพูดแก้ ตรวจอีกครั้ง: commit")])
+    func anOpenCorrectionAsksToCheck(answer: String, notice: String) async {
+        world.settings.rewriteMode = .translate
+        await rewriter.keepCorrections()
+        let c = await makeController()
+        await speakToAI(c)
+        await rewriter.answer(.success(answer))
+        await c.work?.value
+        #expect(inserter.inserted.map(\.text) == [answer])
+        #expect(c.status == .notice(notice))
+    }
+
+    @Test func aFailedTranslationPastesTheThai() async {
+        world.settings.rewriteMode = .translate
+        let c = await makeController()
+        await speakToAI(c)
+        await rewriter.answer(.failure(FakeEngine.Failure()))
+        await c.work?.value
+        #expect(inserter.inserted.map(\.text) == ["แก้ commit"])
+        #expect(c.status == .notice("แปลไม่สำเร็จ วางข้อความเดิมให้แล้ว"))
+        #expect(world.entries.map(\.rewrite) == [nil])
+    }
+
+    @Test func tooLongToTranslateIsPastedAtOnce() async {
+        world.settings.rewriteMode = .translate
+        let c = await makeController()
+        hold(c, .rewrite)
+        await engine.answer(.success(String(repeating: "ก", count: 2500)))
+        await c.work?.value
+        #expect(await rewriter.asked.isEmpty)
+        #expect(c.status == .notice("ยาวเกินกว่าจะแปลได้ทัน วางข้อความเดิมให้แล้ว"))
+    }
+
+    @Test func changingTheModeWhileSpeakingDoesNotChangeThisRun() async {
+        world.settings.rewriteMode = .translate
+        let c = await makeController()
+        c.press(.rewrite)
+        world.settings.rewriteMode = .formal
+        world.time += 1
+        c.release(.rewrite)
+        await engine.answer(.success("แก้"))
+        await rewriter.answer(.success("Fix it"))
+        await c.work?.value
+        #expect(await rewriter.modes == [.translate])
+        #expect(world.entries.first?.mode == .translate)
+    }
+
+    @Test func theModelSeesTheExamplesOfTheMode() async {
+        let mine = RewriteExample(mode: .prompt, spoken: "ก", written: "ข")
+        world.examples = [mine, RewriteExample(mode: .formal, spoken: "ค", written: "ง")]
+        let c = await makeController()
+        await speakToAI(c)
+        await rewriter.answer(.success("แก้ commit"))
+        await c.work?.value
+        #expect(await rewriter.requests.map(\.examples) == [[mine]])
     }
 
     // MARK: History

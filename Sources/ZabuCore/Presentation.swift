@@ -47,7 +47,7 @@ public struct Presentation: Sendable, Equatable {
         }
         if case .rewriting(let mode, let isSlow) = activity {
             return Presentation(
-                pose: .writing, message: "กำลังเรียบเรียง", showsLevel: false,
+                pose: .writing, message: mode == .translate ? "กำลังแปล" : "กำลังเรียบเรียง", showsLevel: false,
                 hint: isSlow ? "กด Esc เพื่อยกเลิก" : nil, badge: mode.name)
         }
         if case .listening(let handsFree) = activity {
