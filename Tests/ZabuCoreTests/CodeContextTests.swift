@@ -1,0 +1,59 @@
+import Foundation
+import Testing
+@testable import ZabuCore
+
+@Suite struct CodeContextTests {
+    private let taught = [
+        VocabularyEntry(term: "branch", aliases: ["บ้าน", "บ๊าน", "บาส"]), VocabularyEntry(term: "push", aliases: ["พุธ"]),
+    ]
+    private func applied(_ text: String, user: [VocabularyEntry]? = nil) throws -> String {
+        Vocabulary(user: user ?? taught, builtIn: try DevVocabulary.load(), disabledBuiltIn: []).apply(to: text)
+    }
+
+    @Test(arguments: [
+        ("สร้างบ้านใหม่แล้ว push", "สร้าง branch ใหม่แล้ว push"),
+        ("ลบบ้านเก่าหลัง merge", "ลบ branch เก่าหลัง merge"),
+        ("แก้ bug เสร็จแล้ว push ขึ้นบ้านนี้", "แก้ bug เสร็จแล้ว push ขึ้น branch นี้"),
+        ("สร้างบ๊านใหม่", "สร้าง branch ใหม่"),
+        ("รัน test ให้ผ่านก่อนแล้วค่อยพุธ", "รัน test ให้ผ่านก่อนแล้วค่อย push"),
+    ])
+    func aboutCodeItIsTheTerm(heard: String, wanted: String) throws {
+        #expect(try applied(heard) == wanted)
+    }
+
+    @Test(arguments: [
+        "เย็นนี้กลับบ้าน", "push เสร็จแล้วกลับบ้าน", "push เสร็จแล้วไปบ้าน", "แก้ bug อยู่ที่บ้าน", "สร้างบ้านใหม่ให้พ่อแม่",
+        "push เสร็จแล้วไปดูบ้านใหม่", "push เสร็จแล้วไปงานขึ้นบ้านใหม่", "เย็นนี้ไปเล่นบาสกัน",
+        "แก้ bug ทุกวันพุธ", "แก้ bug แล้วพุธนี้ประชุม", "ค่อยพุธหน้าแก้ bug",
+        "แก้ bug แล้วสร้างบ้านเรือนไทย",
+    ])
+    func otherwiseItStays(text: String) throws {
+        #expect(try applied(text) == text)
+    }
+
+    @Test func everydaySentencesDoNotChange() throws {
+        let file = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "scripts/edge/ordinary.txt")
+        let lines = try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map(String.init).filter { !$0.contains("{") }
+        #expect(lines.count > 30)
+        for line in lines { #expect(try applied(line) == applied(line, user: [])) }
+    }
+
+    @Test func aTaughtNameStillCountsEverywhere() throws {
+        #expect(try applied("พี่บาสฝากบอก", user: [.init(term: "Bass", aliases: ["บาส"])]) == "พี่ Bass ฝากบอก")
+    }
+
+    /// Also with the bundled terms switched off.
+    @Test func theRuleDoesNotNeedTheBundledList() {
+        let mine = Vocabulary(user: taught, builtIn: [], disabledBuiltIn: [])
+        #expect(mine.apply(to: "สร้างบาสใหม่แล้ว push") == "สร้าง branch ใหม่แล้ว push")
+        #expect(mine.apply(to: "เย็นนี้ไปเล่นบาสกัน") == "เย็นนี้ไปเล่นบาสกัน")
+    }
+
+    @Test func scopes() {
+        #expect(CodeContext.scope(heard: "บ๊าน", term: "branch") == .everywhere)
+        #expect(CodeContext.scope(heard: "บ้าน", term: "Branch") == .aboutCode)
+        #expect(CodeContext.scope(heard: "บ้าน", term: "Baan") == .everywhereThoughOrdinary)
+        #expect(CodeContext.scope(heard: "skype", term: "Stripe") == .everywhere)
+    }
+}

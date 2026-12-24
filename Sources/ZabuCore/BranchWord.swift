@@ -13,12 +13,16 @@ enum BranchWord {
     ]
     private static let thaiSubjects = ["พุช", "คอมมิ", "เมิร์จ", "เมิร์ก", "โค้ด", "ดีพลอย", "รีโพ", "บั๊ก", "บัก"]
 
+    static func isAboutCode(_ text: String, also more: Set<String> = []) -> Bool {
+        let latin = text.lowercased().split { !($0.isASCII && $0.isLetter) }.map(String.init)
+        return latin.contains { subjects.contains($0) || more.contains($0) } || thaiSubjects.contains(where: text.contains)
+    }
+
     /// Where the word means a branch, counted in scalars.
     static func positions(in text: String) -> Set<Int> {
         let found = text.ranges(of: heard)
         guard !found.isEmpty else { return [] }
-        let latin = text.lowercased().split { !($0.isASCII && $0.isLetter) }.map(String.init)
-        let isAboutCode = latin.contains(where: subjects.contains) || thaiSubjects.contains(where: text.contains)
+        let isAboutCode = isAboutCode(text)
         return Set(found.filter { range in
             let left = text[..<range.lowerBound].trimmingSuffix(" "), right = text[range.upperBound...].drop { $0 == " " }
             if verbs.contains(where: left.hasSuffix) || left.hasSuffix("เปิด") && right.hasPrefix("ใหม่") { return !right.hasPrefix("เก") }

@@ -122,6 +122,7 @@ Zabu's code is under [MIT](LICENSE). You may use, change and share it, also comm
 |---|---|---|
 | Speech model (downloaded) | [VISAI OpenSpeech](https://huggingface.co/VISAI-AI/visai-openspeech-offline-flash-preview) by VISAI AI, [converted to Core ML](https://huggingface.co/tawankri/visai-openspeech-flash-coreml) by tawankri | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | `visai-mel-stats.json` (in the app) | Values from VISAI OpenSpeech | CC BY-SA 4.0 |
+| `thai-words.txt`, a list of Thai words (in the app) | [PyThaiNLP](https://github.com/PyThaiNLP/pythainlp) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Word-listening model `typhoon-edge` (in the app) | [Typhoon ASR Edge](https://huggingface.co/typhoon-ai/typhoon-asr-edge) by SCB 10X. This project converted only its encoder and CTC part to 8-bit Core ML ([how](scripts/edge/convert.py)) | CC BY-SA 4.0 |
 | Rewriting model (downloaded) | [Typhoon 2.5 4B](https://huggingface.co/tawankri/typhoon2.5-qwen3-4b-mlx-4Bit) by SCB 10X, converted to MLX by tawankri | Apache 2.0 |
 | Translation model (downloaded) | [ChindaMT 4B](https://huggingface.co/veha/ChindaMT-4B-MLX-4bit) by iApp AI Research, converted to MLX by veha | Apache 2.0 |

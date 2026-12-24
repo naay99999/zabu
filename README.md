@@ -122,6 +122,7 @@ open /Applications/Zabu.app
 |---|---|---|
 | โมเดลเสียง (ดาวน์โหลด) | [VISAI OpenSpeech](https://huggingface.co/VISAI-AI/visai-openspeech-offline-flash-preview) โดย VISAI AI [แปลงเป็น Core ML](https://huggingface.co/tawankri/visai-openspeech-flash-coreml) โดย tawankri | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | `visai-mel-stats.json` (ในแอป) | ค่าที่ดึงจาก VISAI OpenSpeech | CC BY-SA 4.0 |
+| `thai-words.txt` รายการคำไทย (ในแอป) | [PyThaiNLP](https://github.com/PyThaiNLP/pythainlp) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | โมเดลฟังศัพท์ `typhoon-edge` (ในแอป) | [Typhoon ASR Edge](https://huggingface.co/typhoon-ai/typhoon-asr-edge) โดย SCB 10X โครงการนี้แปลงเฉพาะ encoder กับ CTC เป็น Core ML แบบ 8 บิต ([วิธีแปลง](scripts/edge/convert.py)) | CC BY-SA 4.0 |
 | โมเดลเรียบเรียง (ดาวน์โหลด) | [Typhoon 2.5 4B](https://huggingface.co/tawankri/typhoon2.5-qwen3-4b-mlx-4Bit) โดย SCB 10X แปลงเป็น MLX โดย tawankri | Apache 2.0 |
 | โมเดลแปล (ดาวน์โหลด) | [ChindaMT 4B](https://huggingface.co/veha/ChindaMT-4B-MLX-4bit) โดย iApp AI Research แปลงเป็น MLX โดย veha | Apache 2.0 |

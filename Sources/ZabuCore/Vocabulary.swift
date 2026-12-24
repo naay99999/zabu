@@ -20,8 +20,8 @@ public struct Vocabulary: Sendable {
         /// Nil protects the word: it stays as it is, and shorter aliases inside it do not match.
         let term: String?
         let needsWordBoundary: Bool
-        /// Only where `BranchWord` says so.
-        var isBranchWord = false
+        /// An ordinary word, replaced only where `CodeContext` says that it means the term.
+        var needsContext = false
     }
 
     /// Thai aliases shorter than this easily occur inside unrelated words.
@@ -43,18 +43,20 @@ public struct Vocabulary: Sendable {
     public init(user: [VocabularyEntry], builtIn: [VocabularyEntry], disabledBuiltIn: Set<String>) {
         var seen: Set<String> = []
         var rules: [Rule] = []
-        for entry in user + builtIn.filter({ !disabledBuiltIn.contains($0.term) }) {
+        let entries = user.map { ($0, true) } + builtIn.filter { !disabledBuiltIn.contains($0.term) }.map { ($0, false) }
+        for (entry, isTaught) in entries {
             for alias in entry.aliases {
                 let scalars = Self.folded(alias.trimmingCharacters(in: .whitespacesAndNewlines))
                 guard !scalars.isEmpty, seen.insert(String(String.UnicodeScalarView(scalars))).inserted else { continue }
                 rules.append(Rule(
                     alias: scalars,
                     term: entry.term,
-                    needsWordBoundary: scalars.count < Self.shortAliasLength && scalars.contains(where: ThaiText.isThai)))
+                    needsWordBoundary: scalars.count < Self.shortAliasLength && scalars.contains(where: ThaiText.isThai),
+                    needsContext: isTaught && CodeContext.scope(heard: alias, term: entry.term) == .aboutCode))
             }
         }
         if builtIn.contains(where: { $0.term == "branch" }), !disabledBuiltIn.contains("branch"), seen.insert(BranchWord.heard).inserted {
-            rules.append(Rule(alias: Self.folded(BranchWord.heard), term: "branch", needsWordBoundary: false, isBranchWord: true))
+            rules.append(Rule(alias: Self.folded(BranchWord.heard), term: "branch", needsWordBoundary: false, needsContext: true))
         }
         for word in Self.protectedWords where seen.insert(word).inserted {
             rules.append(Rule(alias: Self.folded(word), term: nil, needsWordBoundary: false))
@@ -78,13 +80,18 @@ public struct Vocabulary: Sendable {
             text.unicodeScalars.distance(from: text.startIndex, to: $0)
         })
 
-        let branches = BranchWord.positions(in: text)
+        var places: [String: Set<Int>] = [:]
+        for rule in rules where rule.needsContext {
+            let heard = String(String.UnicodeScalarView(rule.alias))
+            places[heard] = CodeContext.positions(of: heard, for: rule.term ?? "", in: text)
+        }
 
         var output = String.UnicodeScalarView()
         var position = 0
         while position < source.count {
             guard let rule = rules.first(where: {
-                (!$0.isBranchWord || branches.contains(position)) && matches($0, in: folded, at: position, boundaries: boundaries)
+                matches($0, in: folded, at: position, boundaries: boundaries)
+                    && (!$0.needsContext || places[String(String.UnicodeScalarView($0.alias))]?.contains(position) == true)
             }) else {
                 output.append(source[position])
                 position += 1
@@ -125,7 +132,8 @@ public struct Vocabulary: Sendable {
             if ThaiText.isLatinWord(last), ThaiText.isLatinWord(text[end]) { return false }
             if ThaiText.isThai(last), ThaiText.continuesWord(text[end...]) { return false }
         }
-        return !rule.needsWordBoundary || (boundaries.contains(start) && boundaries.contains(end))
+        // `CodeContext` looks for the edges of the word itself.
+        return !rule.needsWordBoundary || rule.needsContext || (boundaries.contains(start) && boundaries.contains(end))
     }
 
     /// Lowercases ASCII only, so scalar offsets stay identical to the original text.
