@@ -57,7 +57,7 @@ struct GeneralSettings: View {
                 LabeledContent {
                     VStack(alignment: .trailing, spacing: 8) {
                         PositionGrid(position: model.settings.barPosition) { position in
-                            model.update { $0.barPosition = position }
+                            model.choose(position)
                         }
                         Button(L("ลากวางเอง…", "Place by hand…")) { model.pickBarPosition() }
                     }

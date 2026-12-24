@@ -4,18 +4,15 @@ import ZabuSystem
 
 /// A sample bar the user drags to where the real one should appear.
 @MainActor final class PositionPicker {
-    private var panel: NSPanel?
+    private(set) var panel: NSPanel?
     private var ownerCloses: (any NSObjectProtocol)?
+    private var start: NSPoint?
+    private var done: ((BarPosition) -> Void)?
 
-    /// Closes together with `owner`.
+    /// Closes together with `owner`. Wherever it was dragged to counts, unless the user cancels.
     func show(at position: BarPosition, owner: NSWindow? = nil, done: @escaping (BarPosition) -> Void) {
         close()
-        let view = NSHostingView(rootView: SampleBar { [weak self] in
-            if let panel = self?.panel, let screen = panel.screen ?? NSScreen.main {
-                done(PanelPlacement.position(of: panel.frame, in: screen.visibleFrame))
-            }
-            self?.close()
-        } cancel: { [weak self] in self?.close() })
+        let view = NSHostingView(rootView: SampleBar { [weak self] in self?.close() } cancel: { [weak self] in self?.discard() })
         let panel = NSPanel(
             contentRect: NSRect(origin: .zero, size: view.fittingSize), styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered, defer: false)
@@ -32,6 +29,8 @@ import ZabuSystem
         }
         panel.orderFrontRegardless()
         self.panel = panel
+        self.done = done
+        start = panel.frame.origin
         if let owner {
             ownerCloses = NotificationCenter.default.addObserver(
                 forName: NSWindow.willCloseNotification, object: owner, queue: .main
@@ -39,7 +38,17 @@ import ZabuSystem
         }
     }
 
+    func discard() {
+        done = nil
+        close()
+    }
+
     func close() {
+        let done = done
+        self.done = nil
+        if let done, let panel, panel.frame.origin != start, let screen = panel.screen ?? NSScreen.main {
+            done(PanelPlacement.position(of: panel.frame, in: screen.visibleFrame))
+        }
         if let ownerCloses { NotificationCenter.default.removeObserver(ownerCloses) }
         ownerCloses = nil
         panel?.close()

@@ -26,7 +26,8 @@ Press **⌥F5** instead of F5, and Zabu rewrites what you said before pasting it
 
 - A short text takes about 1 second more, a long one of 1,000 characters about 25 seconds. Past 2,000 characters (about 2 minutes of speech) Zabu pastes the original at once
 - When rewriting fails, Zabu pastes the original. The original of every text is in the history, if that is on
-- Every mode is still marked "Experimental", because a [test](Tests/RewriteCases/README.md) found a wrong meaning in 2 to 6 of 36 cases. Read before you send
+- Every mode is still marked "Experimental", because a [test](Tests/RewriteCases/README.md) found a wrong meaning in 2 to 6 of 36 cases, before the latest prompt changes. Read before you send. Formal goes wrong most often
+- Every mode except translation leaves out swear words before rewriting
 - **To English** uses a separate translation model (2.65 GB). A short text takes about 1 second, and the limit is 1,000 characters. When you correct yourself in a sentence, both models are needed, which takes about 10 seconds. Only one is in memory at a time, so the first text after changing modes waits about 3 seconds
 - **Correct an AI result** with the pencil in the history. Zabu keeps the 3 latest examples of each mode and sentence ending on the Mac and shows them to the model the next time. The model is not trained. See and delete them in the settings. Translations use none, because they got worse with them in tests
 - **Careful in a terminal:** a result can have several lines. Programs without support for pasting several lines (bracketed paste) may run them one by one at once

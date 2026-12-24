@@ -92,6 +92,30 @@ import Testing
         #expect(vocabulary.apply(to: "จ่ายผ่านสไตรนะ") == "จ่ายผ่าน Stripe นะ")
     }
 
+    /// The speech model writes the same word for branch and for basketball.
+    @Test(arguments: [
+        ("ช่วยสร้างบาสใหม่แล้ว push", "ช่วยสร้าง branch ใหม่แล้ว push"),
+        ("ต้องแตกบาสจาก staging", "ต้องแตก branch จาก staging"),
+        ("บาสนี้เป็นบาสสำหรับแก้ bug", "branch นี้เป็น branch สำหรับแก้ bug"),
+        ("เปิดบาสใหม่ให้หน่อย", "เปิด branch ใหม่ให้หน่อย"),
+        ("เย็นนี้ไปเล่นบาสกัน", "เย็นนี้ไปเล่นบาสกัน"),
+        ("แก้ bug เสร็จแล้วไปเล่นบาสกัน", "แก้ bug เสร็จแล้วไปเล่นบาสกัน"),
+        ("push โค้ดแล้วเจอกันที่สนามบาส", "push โค้ดแล้วเจอกันที่สนามบาส"),
+        ("ชอบดูบาสเกตบอล", "ชอบดูบาสเกตบอล"),
+        ("พี่บาสฝากบอกว่ามาสาย", "พี่บาสฝากบอกว่ามาสาย"),
+        ("ส่ง email ให้พี่บาสด้วย", "ส่ง email ให้พี่บาสด้วย"),
+    ])
+    func branchIsRecognisedByWhatIsAroundIt(heard: String, wanted: String) throws {
+        let dev = try DevVocabulary.load()
+        #expect(Vocabulary(user: [], builtIn: dev, disabledBuiltIn: []).apply(to: heard)
+            == Vocabulary(user: [], builtIn: dev, disabledBuiltIn: []).apply(to: wanted))
+        #expect(Vocabulary(user: [], builtIn: dev, disabledBuiltIn: []).apply(to: heard).contains("branch") == wanted.contains("branch"))
+        #expect(!Vocabulary(user: [], builtIn: dev, disabledBuiltIn: ["branch"]).apply(to: heard).contains("branch"))
+        // What the user taught always counts.
+        let mine = [VocabularyEntry(term: "Bass", aliases: ["บาส"])]
+        #expect(!Vocabulary(user: mine, builtIn: dev, disabledBuiltIn: []).apply(to: heard).contains("branch"))
+    }
+
     @Test func bundledListIsValid() throws {
         let entries = try DevVocabulary.load()
         #expect((60...100).contains(entries.count))

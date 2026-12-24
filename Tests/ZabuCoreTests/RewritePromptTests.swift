@@ -15,6 +15,11 @@ import Testing
         #expect(!last.contains("<|"))
     }
 
+    @Test(arguments: RewriteMode.allCases) func aCorrectionReachesTheModelClearly(mode: RewriteMode) {
+        let last = RewritePrompt.messages(for: RewriteRequest(text: "ส่งวันจันทร์นะเอ้ยไม่ใช่วันอังคาร", mode: mode)).last
+        #expect(last?.content == "<dictation>ส่งวันจันทร์ เอ้ย วันอังคาร</dictation>")
+    }
+
     @Test func politeModeUsesTheChosenEndingOnly() {
         func all(_ ending: PoliteEnding) -> String {
             RewritePrompt.messages(for: RewriteRequest(text: "x", mode: .polite, ending: ending)).map(\.content).joined()

@@ -167,6 +167,12 @@ import ZabuSystem
         character.position = settings.barPosition
     }
 
+    func choose(_ position: BarPosition) {
+        // The latest choice wins over a sample bar that is still open.
+        positionPicker.discard()
+        update { $0.barPosition = position }
+    }
+
     /// Lets the user drag a sample bar to where it should appear.
     func pickBarPosition() {
         positionPicker.show(at: settings.barPosition, owner: NSApp.keyWindow) { [weak self] position in
@@ -206,6 +212,7 @@ import ZabuSystem
     /// Gives the mic key back. Safe to call more than once.
     func shutDown() {
         controller.cancel()
+        positionPicker.close()
         remapper.restore()
         if settingsNotSaved { try? settingsStore.save(settings) }
         // An older version that is still being saved can no longer replace this one.

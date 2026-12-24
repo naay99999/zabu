@@ -111,3 +111,30 @@ building.
 
 Long examples: three of 480 characters a side made the first text after loading take 19 to 24 s, over the limit of 15 s. The app now
 uses at most 1,000 characters of examples, newest first, and waits 20 s. The same three then took 12 to 13 s on a busy machine.
+
+# Tone and corrections, after the owner's first test
+
+`tone.json`: 28 made-up cases (8 `tune`, 12 `seen`, 8 `held`) with swearing, blunt messages and "X เอ้ย ไม่ใช่ Y". The owner found that
+polite kept swear words and that "Monday, oops, not, Tuesday" became Monday.
+
+Swear words are now taken out by rule before the model reads the text (`Swearing.swift`, not when translating), "เอ้ย ไม่ใช่" is
+reduced to "เอ้ย" (`SpokenCorrection.marked`), and the three message modes got two examples with an angry speaker.
+
+Flagged by the automatic check, read by the author and not by an independent reviewer:
+
+| mode | tune before | tune after | seen after | held |
+|---|---|---|---|---|
+| prompt | 4 of 8 | 1 | 0 of 12 | 0 of 8 |
+| polite | 3 | 0 | 0 | 1 ("on leave" became "here") |
+| casual | 5 | 0 | 0 | 1 (kept both teams) |
+| formal | 2 | 0 | 2, and more read as wrong | 4 |
+
+The `held` numbers of prompt, polite and casual are from just before a last change to corrections ("ไม่ใช่สิบ…" and "เดี๋ยวนะ ไม่ใช่");
+their `seen` numbers and everything for formal are from after it. "Held" for formal was measured twice, before and after its prompt
+changed, with 4 flagged both times.
+
+The 72 older cases of `cases.json` had all been seen. The automatic check flagged, in `tune` and `held` together: prompt 4, polite 3,
+casual 3, formal 11, before that last change. After it only formal was run again, all 36 of `tune` (9 flagged, mostly synonyms) and 13 of
+`held`; the run was stopped there. These flags are not comparable with the reviewed numbers at the top of this page.
+
+**Formal still changes the meaning often and is the least reliable mode.**
