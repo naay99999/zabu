@@ -61,4 +61,24 @@ public struct ModelManifest: Sendable {
             ModelFile(path: "tokenizer_config.json", size: 385,
                       sha256: "718cfc83625f552d9af7c9379ffc16163fb5f6fc968acbdcc9ba45f2c1d50232"),
         ])
+
+    /// ChindaMT 4B by iApp AI Research, converted to 4-bit MLX by veha. Apache 2.0.
+    public static let chinda = ModelManifest(
+        baseURL: URL(string: "https://huggingface.co/veha/ChindaMT-4B-MLX-4bit/resolve/6138b54fade6aaa0d3974b62782e19243b618ae0/")!,
+        files: [
+            ModelFile(path: "chat_template.jinja", size: 7_586,
+                      sha256: "a02082ceaa8c54210287407c63f5c6d339b5865373dd144f6a872f8acde463ad"),
+            ModelFile(path: "config.json", size: 3_134,
+                      sha256: "b6ca2963fcdd9ab95baa6c1301c0cec0802734488c19f3bf0e44d596760aed09"),
+            ModelFile(path: "generation_config.json", size: 163,
+                      sha256: "387c1eac8643dd3ec2cffd5d644dda9db9ef6bd57b4d90e727c263230aafe6fa"),
+            ModelFile(path: "model.safetensors", size: 2_630_036_689,
+                      sha256: "1d5ec11253b06b208fe083ed2af0f48c60b8e4afb99f24db4fddb7ac5e0f2e83"),
+            ModelFile(path: "model.safetensors.index.json", size: 81_008,
+                      sha256: "a56b2c574c3525bc05e75d686a5b62bcfb5ee5d0b0f97b27c12132a604fd564d"),
+            ModelFile(path: "tokenizer.json", size: 19_989_343,
+                      sha256: "87a7830d63fcf43bf241c3c5242e96e62dd3fdc29224ca26fed8ea333db72de4"),
+            ModelFile(path: "tokenizer_config.json", size: 1_195,
+                      sha256: "d31e4f848da45ecf70ec28e51f680f96222e74217570d6a74d3c823a6f669f37"),
+        ])
 }
