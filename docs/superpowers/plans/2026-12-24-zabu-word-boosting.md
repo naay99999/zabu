@@ -179,7 +179,7 @@ public actor BoostingEngine: TranscriptionEngine {
   - a different revision in the marker: `.partial`
   - `compiled.json` cannot be written: nothing is deleted
 - [ ] **Step 2:** Implement. The app calls `discardSources` after `controller.load()` succeeded, never the engine itself, so `zabu-eval` keeps its files in `local/`.
-- [ ] **Step 3:** When loading fails and the sources are gone, the row shows "ลองใหม่" and "ดาวน์โหลดใหม่ (341 MB)". Test: nothing downloads until the button is pressed.
+- [ ] **Step 3:** When loading fails and the sources are gone, the row shows "ลองใหม่" and "ดาวน์โหลดใหม่ (340 MB)". Test: nothing downloads until the button is pressed.
 - [ ] **Step 4:** Commit `feat: keep only the compiled speech model`.
 
 ### Task 7: Settings
