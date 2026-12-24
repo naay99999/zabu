@@ -120,7 +120,7 @@ public enum NumberReader {
         // The half is part of the minutes, so it is only looked at.
         if let bare = matches("ทุ่ม", text, start), boundaries.contains(start) {
             let end = ["นึง", "หนึ่ง", "ตรง"].lazy.compactMap { matches($0, text, bare) }.first
-            if end != nil || matches("ครึ่ง", text, bare) != nil {
+            if let last = end ?? matches("ครึ่ง", text, bare), endsEveningTime(text, last, isExact: matches("ตรง", text, bare) != nil) {
                 return time([19, 7], spoken: 19, range: start..<(end ?? bare), text, boundaries: boundaries)
             }
         }
@@ -217,6 +217,17 @@ public enum NumberReader {
 
     private static func startsWithCounter(_ text: [Unicode.Scalar], _ index: Int) -> Bool {
         ["คน", "ครั้ง", "รอบ", "บาท", "ท่าน", "ชิ้น", "อัน", "โมง", "ทุ่ม", "นาฬิกา", "ชั่วโมง"].contains { matches($0, text, index) != nil }
+    }
+
+    /// ทุ่ม is also "to spend a lot": in ทุ่มหนึ่งล้าน and ทุ่มตรงนี้ it is no time.
+    private static func endsEveningTime(_ text: [Unicode.Scalar], _ index: Int, isExact: Bool) -> Bool {
+        let next = skippingSpaces(text, index)
+        if next == text.count || [",", ".", ")", "\n"].contains(text[next]) { return true }
+        if ["ล้าน", "แสน", "หมื่น", "พัน", "ร้อย", "หนึ่ง"].contains(where: { matches($0, text, next) != nil }) || startsWithCounter(text, next) {
+            return false
+        }
+        return next > index || ["นะ", "ครับ", "ค่ะ", "คะ", "แล้ว", "ถึง", "ก่อน"].contains { matches($0, text, index) != nil }
+            || !isExact && matches("ที่", text, index) != nil
     }
 
     /// Whether nothing that could be counted follows.

@@ -26,7 +26,7 @@ import Testing
 
     @Test func longTextsGetMoreTime() {
         func limit(_ count: Int) -> Duration { RewritePrompt.timeLimit(for: String(repeating: "ก", count: count), mode: .prompt) }
-        #expect(limit(10) == .seconds(15) && limit(600) == .seconds(15) && limit(1000) == .seconds(35) && limit(9000) == .seconds(60))
+        #expect(limit(10) == .seconds(20) && limit(600) == .seconds(20) && limit(1000) == .seconds(40) && limit(9000) == .seconds(60))
         // About two minutes of speech is what fits.
         #expect(RewritePrompt.fits(String(repeating: "ก", count: 2000), mode: .prompt) && !RewritePrompt.fits(String(repeating: "ก", count: 2001), mode: .prompt))
         #expect(RewritePrompt.maxTokens(for: "สั้น") == 100)
@@ -42,9 +42,9 @@ import Testing
     }
 
     @Test func translatingGetsTimeToResolveACorrectionFirst() {
-        #expect(RewritePrompt.timeLimit(for: "ส่งวันจันทร์", mode: .translate) == .seconds(15))
-        #expect(RewritePrompt.timeLimit(for: "ส่งวันจันทร์ เอ้ย วันอังคาร", mode: .translate) == .seconds(45))
-        #expect(RewritePrompt.timeLimit(for: "ส่งวันจันทร์ เอ้ย วันอังคาร", mode: .prompt) == .seconds(15))
+        #expect(RewritePrompt.timeLimit(for: "ส่งวันจันทร์", mode: .translate) == .seconds(20))
+        #expect(RewritePrompt.timeLimit(for: "ส่งวันจันทร์ เอ้ย วันอังคาร", mode: .translate) == .seconds(50))
+        #expect(RewritePrompt.timeLimit(for: "ส่งวันจันทร์ เอ้ย วันอังคาร", mode: .prompt) == .seconds(20))
         #expect(RewritePrompt.timeLimit(for: "เอ้ย " + String(repeating: "ก", count: 1500), mode: .translate) == .seconds(60))
         #expect(RewritePrompt.fits(String(repeating: "ก", count: 1000), mode: .translate))
         #expect(!RewritePrompt.fits(String(repeating: "ก", count: 1001), mode: .translate))

@@ -1,10 +1,12 @@
 import Foundation
 
 extension [RewriteExample] {
-    /// What is stored is what is used.
+    /// Stored per mode, and per ending in the polite one.
     public static let limit = 3
     /// Of either text. The model reads every example again after it was loaded.
     public static let maxLength = 500
+    /// Of all texts that are used together. An M4 reads this much in about 6 seconds.
+    static let maxTotal = 1000
 
     public mutating func remember(_ example: RewriteExample) {
         removeAll { $0.isUsed(with: example) && $0.spoken == example.spoken }
@@ -14,10 +16,15 @@ extension [RewriteExample] {
         removeAll { old.contains($0.id) }
     }
 
-    /// Oldest first.
+    /// Oldest first. Long ones leave less room for the older ones.
     public func fitting(_ mode: RewriteMode, ending: PoliteEnding) -> [RewriteExample] {
         guard mode.learnsFromExamples else { return [] }
-        return filter { $0.mode == mode && (mode != .polite || $0.ending == ending) }
+        var room = Self.maxTotal
+        let used = filter { $0.mode == mode && (mode != .polite || $0.ending == ending) }.reversed().prefix {
+            room -= $0.spoken.count + $0.written.count
+            return room >= 0
+        }
+        return used.reversed()
     }
 }
 

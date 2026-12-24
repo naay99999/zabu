@@ -146,6 +146,11 @@ import ZabuSystem
         #expect(ExampleView.problem(spoken: "ก", result: "ข", edited: edited) == problem)
     }
 
+    @Test func deletingTheHistorySaysThatExamplesStay() {
+        #expect(!HistorySettings.warning("กู้คืนไม่ได้", hasExamples: false).contains("ตัวอย่าง"))
+        #expect(HistorySettings.warning("กู้คืนไม่ได้", hasExamples: true).contains("ลบได้ในแท็บปุ่ม AI"))
+    }
+
     @Test func aLongDictationCannotBeAnExample() {
         #expect(ExampleView.problem(spoken: String(repeating: "ก", count: 501), result: "ข", edited: "ค") != nil)
     }

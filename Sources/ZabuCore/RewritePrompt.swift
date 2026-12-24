@@ -33,11 +33,11 @@ public enum RewritePrompt {
         return messages
     }
 
-    /// Writing gets 15 seconds, and up to a minute for long texts. An M4 needs about 25 ms per character.
+    /// Reading the examples and writing get 20 seconds, and up to a minute for long texts. An M4 needs about 25 ms per character.
     /// Resolving a correction before translating takes both models, one after the other.
     public static func timeLimit(for text: String, mode: RewriteMode) -> Duration {
         let detour = mode == .translate && SpokenCorrection.isIn(text) ? 30 : 0
-        return .seconds(min(60, 15 + detour + max(0, text.count - 600) / 20))
+        return .seconds(min(60, 20 + detour + max(0, text.count - 600) / 20))
     }
 
     /// Whether the model can finish within a minute. Waiting that long for nothing would be worse than not trying.

@@ -1,6 +1,10 @@
 import SwiftUI
 
 struct HistorySettings: View {
+    static func warning(_ text: String, hasExamples: Bool) -> String {
+        hasExamples ? text + " ตัวอย่างที่ซาบูจำไว้ยังอยู่ ลบได้ในแท็บปุ่ม AI" : text
+    }
+
     let model: AppModel
     var openHistory: () -> Void = {}
     @State private var asksAboutExisting = false
@@ -46,14 +50,13 @@ struct HistorySettings: View {
             Button("เก็บของเดิมไว้") { model.setKeepsHistory(false, deleteExisting: false) }
             Button("ยกเลิก", role: .cancel) {}
         } message: {
-            Text("หลังจากนี้ซาบูจะไม่เก็บข้อความใหม่")
+            Text(Self.warning("หลังจากนี้ซาบูจะไม่เก็บข้อความใหม่", hasExamples: !model.examples.isEmpty))
         }
         .confirmationDialog("ลบประวัติทั้งหมดไหม", isPresented: $asksToDelete) {
             Button("ลบทั้งหมด", role: .destructive) { model.deleteAllHistory() }
             Button("ยกเลิก", role: .cancel) {}
         } message: {
-            Text(model.examples.isEmpty
-                ? "กู้คืนไม่ได้" : "กู้คืนไม่ได้ ตัวอย่างที่ซาบูจำไว้ยังอยู่ ลบได้ในแท็บปุ่ม AI")
+            Text(Self.warning("กู้คืนไม่ได้", hasExamples: !model.examples.isEmpty))
         }
     }
 }

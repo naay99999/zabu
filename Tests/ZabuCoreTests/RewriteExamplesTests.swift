@@ -27,6 +27,16 @@ import Testing
         #expect(all.count == 3)
     }
 
+    @Test func longExamplesLeaveOutTheOldest() {
+        let long = String(repeating: "ก", count: 480)
+        var all: [RewriteExample] = []
+        for number in 1...3 { all.remember(example(long + "\(number)")) }
+        // All three would take the model about 20 seconds to read.
+        #expect(all.count == 3 && all.fitting(.prompt, ending: .none).map(\.spoken) == [long + "3"])
+        all.remember(example("สั้น"))
+        #expect(all.fitting(.prompt, ending: .none).map(\.spoken) == [long + "3", "สั้น"])
+    }
+
     @Test func onlyThePoliteModeCaresAboutTheEnding() {
         var all: [RewriteExample] = []
         all.remember(example("ชาย", .polite, .khrap))

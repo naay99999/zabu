@@ -82,7 +82,7 @@ struct AISettings: View {
                 if !model.examples.isEmpty || model.examplesAreSetAside {
                     Button("ลบทั้งหมด…", role: .destructive) { asksToForget = true }
                 }
-                Text("เก็บ 3 ตัวอย่างล่าสุดของแต่ละโหมดไว้ในเครื่องนี้ ไม่ได้ train โมเดล โหมดแปลอังกฤษไม่ใช้ตัวอย่าง เพราะทดลองแล้วแปลแย่ลง")
+                Text("เก็บ 3 ตัวอย่างล่าสุดของแต่ละโหมดไว้ในเครื่องนี้ ไม่ได้ train โมเดล ถ้ายาวรวมกันเกิน 1,000 ตัวอักษรจะใช้เฉพาะอันใหม่ โหมดแปลอังกฤษไม่ใช้ตัวอย่าง เพราะทดลองแล้วแปลแย่ลง")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {
