@@ -60,6 +60,8 @@ Download `Zabu-<version>.dmg` from the [Releases](https://github.com/naay99999/z
 
 Open Zabu and follow the 4 steps in the first window: the Microphone permission, the Accessibility permission, the speech model and the key.
 
+Then read six sentences to Zabu. If a term such as branch or push is heard as another word, Zabu asks whether to remember it. You can skip this, and practise again in the settings, under Words. What you say there is not pasted and not kept in the history.
+
 **If macOS does not open it:** Apple has not checked (notarized) Zabu, so you have to allow it once. Try to open it, then go to System Settings → Privacy & Security, scroll down and click **Open Anyway** ([Apple's guide](https://support.apple.com/en-au/102445)). Only do this with a file whose source you trust.
 
 **After an update:** a version that is not signed with a Developer ID needs the Microphone and Accessibility permissions again every time. If a permission is on but does not work, remove Zabu from the list and add it again.
@@ -101,6 +103,7 @@ While Zabu is open, the mic key acts as F18, so it does not start Dictation or S
 
 ## Limits
 
+- When you teach an ordinary Thai word as one of the practised terms (branch, push, merge, test), such as บ้าน as branch, Zabu only changes it when the talk is about code. It may miss some, and rarely changes a wrong one, as in "แก้ bug เสร็จแล้วสร้างบ้านใหม่".
 - The model still gets some names wrong, such as Stripe. Correct it once and Zabu remembers
 - The AI key can change the meaning, above all when you correct yourself several times in one sentence
 - It is made for Thai mixed with English, not for English alone or other languages

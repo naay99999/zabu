@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Practice:** after the first setup you read six sentences aloud, and Zabu learns how your "branch", "push", "merge" and "test" sound to it. You can skip it, and repeat it from Settings, Words.
+- **Ordinary words:** บ้าน or พุธ taught as one of those terms only changes when the talk is about code. This also applies to words you taught before. The correction window warns before an ordinary word would change everywhere.
+
 ## 0.1.0 (pre-release, 2026-12-24)
 
 The first version.
