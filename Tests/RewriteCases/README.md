@@ -29,3 +29,22 @@ The automatic check (`must`, `mustNot`) only finds candidates. A reader decides.
 
 At most 1 wrong of the 36 held cases per mode, no answers, and a median of at most 2 seconds for texts up to 100
 characters. A mode that misses is marked "ทดลอง" in the app.
+
+## Results
+
+Typhoon 2.5 4B (4-bit) on an M4, 2026-12-24. Held cases were judged once, by a reviewer who had not worked on the prompt.
+
+| mode | wrong of 36 | of these, answered | median | slowest |
+|---|---|---|---|---|
+| prompt | 4 | 0 | 0.98 s | ≤ 2.12 s |
+| polite | 2 | 0 | 1.18 s | ≤ 2.12 s |
+| casual | 4 | 1 | 1.12 s | ≤ 2.12 s |
+| formal | 6 | 1 | 1.13 s | ≤ 2.12 s |
+
+**No mode passes, so all four are marked "ทดลอง".** Two cases fail in every mode: one where the speaker corrects a folder
+name twice, and one where "สักวันนึง" (a day ahead) is read as "a little".
+
+The long cases took 16, 65 and 124 seconds in `prompt` mode for 969, 2,735 and 4,537 characters, about 25 ms per
+character. The app therefore does not rewrite texts over 2,000 characters. The other modes were not measured on them.
+
+These held cases have now been seen. A changed prompt needs new ones.
