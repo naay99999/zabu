@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import Testing
 import ZabuCore
+import ZabuSpeech
 import ZabuSystem
 @testable import Zabu
 
@@ -165,6 +166,69 @@ import ZabuSystem
         try FileManager.default.removeItem(at: folder)
         model.forgetAllExamples()
         #expect(!model.examplesNotSaved && model.examples.isEmpty)
+    }
+
+    @Test func quittingTriesAgainToSaveExamples() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let model = AppModel(folder: folder, loginItem: login)
+        try? FileManager.default.removeItem(at: folder)
+        try Data().write(to: folder)
+        model.remember(RewriteExample(mode: .formal, spoken: "ก", written: "ข"))
+        try FileManager.default.removeItem(at: folder)
+        model.shutDown()
+        #expect(AppModel(folder: folder, loginItem: login).examples.map(\.spoken) == ["ก"])
+    }
+
+    @Test func onlyDeletingAllExamplesRemovesADamagedFile() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("not json".utf8).write(to: folder.appending(path: "examples.json"))
+        let model = AppModel(folder: folder, loginItem: login)
+        let mine = RewriteExample(mode: .formal, spoken: "ก", written: "ข")
+        model.remember(mine)
+        model.forgetExample(mine.id)
+        #expect(model.examplesAreSetAside)
+        model.forgetAllExamples()
+        #expect(!model.examplesAreSetAside)
+    }
+
+    @Test func politeExamplesShowTheirEnding() {
+        func label(_ mode: RewriteMode, _ ending: PoliteEnding) -> String {
+            RewriteExample(mode: mode, ending: ending, spoken: "ก", written: "ข").label
+        }
+        #expect(label(.polite, .khrap) == "สุภาพ · ครับ" && label(.polite, .kha) == "สุภาพ · ค่ะ")
+        #expect(label(.polite, .none) == "สุภาพ" && label(.casual, .khrap) == RewriteMode.casual.name)
+    }
+
+    // MARK: Start
+
+    @Test func startingDoesNotWaitForTheModel() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for file in ModelManifest.visaiOffline.files {
+            let url = folder.appending(path: "Models/visai-offline").appending(path: file.path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            FileManager.default.createFile(atPath: url.path, contents: nil)
+            // Sparse, so it takes no space.
+            let handle = try FileHandle(forWritingTo: url)
+            try handle.truncate(atOffset: UInt64(file.size))
+            try handle.close()
+        }
+        let model = AppModel(folder: folder, loginItem: login)
+        await model.start()
+        // The setup window can open now.
+        #expect(model.speech.status == .ready && model.wordsUpdate == nil)
+        await model.loadSpeech()
+        #expect(model.wordsUpdate != nil)
+    }
+
+    /// ⌥ with the mic key exists only while the mic key is Zabu's.
+    @Test func theMicKeyWithOptionCannotBeTheTalkKey() {
+        let model = AppModel(folder: folder, loginItem: login)
+        let before = model.settings.hotkey
+        model.choose(.optionMicKey)
+        #expect(model.settings.hotkey == before && model.hotkeyProblem != nil)
+        model.chooseAIKey(.optionMicKey)
+        #expect(model.aiHotkeyProblem != nil)
     }
 
     // MARK: History

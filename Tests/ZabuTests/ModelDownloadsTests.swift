@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import ZabuCore
 import ZabuSpeech
 @testable import Zabu
 
@@ -48,6 +49,14 @@ import ZabuSpeech
         while case .running = model.state { try await Task.sleep(for: .milliseconds(5)) }
         guard case .failed = model.state else { Issue.record("\(model.state)"); return }
         #expect(model.status == .missing)
+    }
+
+    @Test func tooLittleSpaceSaysHowMuchToFree() {
+        let message = Language.$current.withValue(.english) {
+            ModelDownloads.describe(ModelStoreError.notEnoughDisk(needed: 5_000_000_000, available: 3_720_000_000))
+        }
+        // Rounded up, or it would still not be enough.
+        #expect(message == "Not enough space. Free up at least 1.3 GB and try again.")
     }
 
     /// A speech model whose sources were removed after it had been compiled.

@@ -69,7 +69,7 @@ struct AISettings: View {
                     ForEach(model.examples.filter { $0.mode == mode }) { example in
                         HStack(alignment: .firstTextBaseline) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(mode.name).font(.caption).foregroundStyle(.secondary)
+                                Text(example.label).font(.caption).foregroundStyle(.secondary)
                                 Text(example.written).lineLimit(2)
                                 Text(L("จาก “\(example.spoken)”", "From “\(example.spoken)”")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                             }
@@ -82,7 +82,7 @@ struct AISettings: View {
                 if !model.examples.isEmpty || model.examplesAreSetAside {
                     Button(L("ลบทั้งหมด…", "Delete all…"), role: .destructive) { asksToForget = true }
                 }
-                Text(L("เก็บ 3 ตัวอย่างล่าสุดของแต่ละโหมดไว้ในเครื่องนี้ ไม่ได้ train โมเดล ถ้ายาวรวมกันเกิน 1,000 ตัวอักษรจะใช้เฉพาะอันใหม่ โหมดแปลอังกฤษไม่ใช้ตัวอย่าง เพราะทดลองแล้วแปลแย่ลง", "Keeps the 3 latest examples of each mode on this Mac. The model is not trained. Past 1,000 characters in total, only the newer ones are used. To English uses none, because they made translations worse in tests."))
+                Text(L("เก็บ 3 ตัวอย่างล่าสุดของแต่ละโหมดและคำลงท้ายไว้ในเครื่องนี้ ไม่ได้ train โมเดล ถ้ายาวรวมกันเกิน 1,000 ตัวอักษรจะใช้เฉพาะอันใหม่ โหมดแปลอังกฤษไม่ใช้ตัวอย่าง เพราะทดลองแล้วแปลแย่ลง", "Keeps the 3 latest examples of each mode and sentence ending on this Mac. The model is not trained. Past 1,000 characters in total, only the newer ones are used. To English uses none, because they made translations worse in tests."))
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {
@@ -96,6 +96,18 @@ struct AISettings: View {
             Button(L("ยกเลิก", "Cancel"), role: .cancel) {}
         } message: {
             Text(L("กู้คืนไม่ได้", "This cannot be undone."))
+        }
+    }
+}
+
+extension RewriteExample {
+    /// Polite examples are only used together with their own ending.
+    var label: String {
+        guard mode == .polite else { return mode.name }
+        return switch ending {
+        case .none: mode.name
+        case .khrap: "\(mode.name) · " + "ครับ"
+        case .kha: "\(mode.name) · " + "ค่ะ"
         }
     }
 }

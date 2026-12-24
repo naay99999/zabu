@@ -28,7 +28,7 @@ public struct MelFrontend: Sendable {
 
     public init(style: Style = .visai) throws {
         self.style = style
-        guard let url = ResourceBundle.core.url(forResource: "visai-mel-stats", withExtension: "json") else {
+        guard let url = ResourceBundle.core?.url(forResource: "visai-mel-stats", withExtension: "json") else {
             throw CocoaError(.fileNoSuchFile)
         }
         let stats = try JSONDecoder().decode(Stats.self, from: Data(contentsOf: url))

@@ -47,17 +47,21 @@ public final class ExampleStore: Sendable {
     public func load() -> [RewriteExample] {
         file.removeDrafts()
         guard file.exists else { return [] }
-        guard let data = try? Data(contentsOf: file.url), let all = try? JSONDecoder().decode([Entry].self, from: data) else {
+        guard let data = try? Data(contentsOf: file.url), let all = try? JSONDecoder().decode([Entry].self, from: data),
+              case let examples = all.compactMap(\.example), !examples.isEmpty || all.isEmpty else {
             file.setAside()
             return []
         }
-        return all.compactMap(\.example)
+        return examples
     }
 
-    /// Saving nothing removes every file.
+    /// Never touches a file that was set aside.
     public func save(_ examples: [RewriteExample]) throws {
-        if examples.isEmpty { try file.deleteAll() } else { try file.write(JSONEncoder().encode(examples)) }
+        if examples.isEmpty { try file.delete() } else { try file.write(JSONEncoder().encode(examples)) }
     }
+
+    /// Also what was set aside.
+    public func deleteAll() throws { try file.deleteAll() }
 
     /// Nil when a newer version wrote something this one does not know.
     private struct Entry: Decodable {

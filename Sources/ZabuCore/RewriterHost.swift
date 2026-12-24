@@ -59,6 +59,8 @@ public actor RewriterHost: TextRewriter {
 
     private func release() async {
         countdown?.cancel()
+        // One that has already begun counts too: another model may be loaded right after this.
+        await unloading?.value
         guard isLoaded, writing == 0, loading == nil else { return }
         isLoaded = false
         let task = Task { await rewriter.unload() }

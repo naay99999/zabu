@@ -25,7 +25,7 @@ public actor RewriterPair: TextRewriter {
             let text = try await resolvingCorrection(request)
             resolved.text = text ?? request.text
             var output = try await write(resolved, with: translator)
-            output.mayKeepCorrection = text == nil
+            output.mayKeepCorrection = text.map(SpokenCorrection.isIn) ?? true
             return output
         }
     }

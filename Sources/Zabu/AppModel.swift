@@ -35,6 +35,8 @@ import ZabuSystem
     private(set) var examples: [RewriteExample]
     private(set) var examplesNotSaved = false
     private(set) var examplesAreSetAside: Bool
+    /// Until it worked.
+    @ObservationIgnored private var forgetsSetAside = false
     /// The latest change works now but will be gone after a restart.
     private(set) var settingsNotSaved = false
     private(set) var loginItemStatus: LoginItemStatus
@@ -177,6 +179,7 @@ import ZabuSystem
     @ObservationIgnored private let settingsBox: Box<UserSettings>
     @ObservationIgnored private let exampleBox: Box<[RewriteExample]>
 
+    /// Everything except loading the model, which can take a while.
     func start() async {
         refreshPermissions()
         activateHotkey()
@@ -190,7 +193,6 @@ import ZabuSystem
         await rewriting.refresh()
         await translating.refresh()
         await speech.refresh()
-        if speech.status == .ready { await loadSpeech() }
     }
 
     func loadSpeech() async {
@@ -205,6 +207,7 @@ import ZabuSystem
         remapper.restore()
         if settingsNotSaved { try? settingsStore.save(settings) }
         // An older version that is still being saved can no longer replace this one.
+        if examplesNotSaved { try? saveExamples() }
         if historyIsUnsaved { try? historyStore.save(history, version: historyVersion + 1) }
     }
 
@@ -243,6 +246,11 @@ import ZabuSystem
 
     /// Switches keys and keeps the previous one when the new one is not available.
     func choose(_ hotkey: Hotkey) {
+        // Without the mic key as the talk key it would never arrive.
+        guard hotkey != .optionMicKey else {
+            hotkeyProblem = Self.describe(HotkeyError.unsupported)
+            return
+        }
         let previous = settings
         // The new key may be the one the AI key has now.
         try? hotkeys.register(nil, for: .rewrite)
@@ -262,6 +270,10 @@ import ZabuSystem
     func chooseAIKey(_ hotkey: Hotkey) {
         guard hotkey != settings.hotkey else {
             aiHotkeyProblem = L("ปุ่มนี้ใช้พูดอยู่แล้ว", "This key is already used for dictation")
+            return
+        }
+        guard hotkey != .optionMicKey || hotkeyIsActive && settings.hotkey == .micKey else {
+            aiHotkeyProblem = Self.describe(HotkeyError.unsupported)
             return
         }
         let previous = settings.aiHotkey
@@ -391,7 +403,10 @@ import ZabuSystem
 
     func remember(_ example: RewriteExample) { changeExamples { $0.remember(example) } }
     func forgetExample(_ id: RewriteExample.ID) { changeExamples { $0.removeAll { $0.id == id } } }
-    func forgetAllExamples() { changeExamples { $0 = [] } }
+    func forgetAllExamples() {
+        forgetsSetAside = true
+        changeExamples { $0 = [] }
+    }
     func examplesForNextRun(_ mode: RewriteMode, _ ending: PoliteEnding) -> [RewriteExample] {
         exampleBox.value.fitting(mode, ending: ending)
     }
@@ -399,8 +414,14 @@ import ZabuSystem
     private func changeExamples(_ change: (inout [RewriteExample]) -> Void) {
         change(&examples)
         exampleBox.value = examples
-        examplesNotSaved = (try? exampleStore.save(examples)) == nil
+        examplesNotSaved = (try? saveExamples()) == nil
         examplesAreSetAside = exampleStore.hasSetAside
+    }
+
+    private func saveExamples() throws {
+        if forgetsSetAside { try exampleStore.deleteAll() }
+        forgetsSetAside = false
+        try exampleStore.save(examples)
     }
 
     // MARK: History

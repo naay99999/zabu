@@ -69,8 +69,21 @@ import Testing
         #expect(try Data(contentsOf: folder.appending(path: "examples.corrupt.json")) == Data("not json".utf8))
         try store.save([example("ข")])
         #expect(store.hasSetAside)
+        // Deleting the last example is not deleting what was set aside.
         try store.save([])
-        #expect(!store.hasSetAside)
+        #expect(store.hasSetAside && !FileManager.default.fileExists(atPath: url.path))
+        try store.deleteAll()
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+    }
+
+    @Test func aFileWithNothingReadableIsSetAside() throws {
+        defer { cleanUp() }
+        try store.save([example("ก", .formal), example("ข", .formal)])
+        let newer = Data(try String(contentsOf: url, encoding: .utf8).replacing("formal", with: "future").utf8)
+        try newer.write(to: url)
+        #expect(store.load().isEmpty && store.hasSetAside)
+        try store.save([example("ค")])
+        #expect(try Data(contentsOf: folder.appending(path: "examples.corrupt.json")) == newer)
     }
 
     @Test func anUnknownModeCostsOnlyItsOwnExample() throws {

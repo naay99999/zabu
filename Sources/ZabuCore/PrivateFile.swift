@@ -38,8 +38,12 @@ struct PrivateFile: Sendable {
         rename(url.path, backup.path)
     }
 
-    func deleteAll() throws {
-        for file in [url, backup] + drafts where FileManager.default.fileExists(atPath: file.path) {
+    func delete() throws { try remove([url] + drafts) }
+
+    func deleteAll() throws { try remove([url, backup] + drafts) }
+
+    private func remove(_ all: [URL]) throws {
+        for file in all where FileManager.default.fileExists(atPath: file.path) {
             try FileManager.default.removeItem(at: file)
         }
     }

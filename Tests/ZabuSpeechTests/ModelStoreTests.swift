@@ -133,6 +133,30 @@ final class FakeServer: URLProtocol, @unchecked Sendable {
         #expect(read(store, "tokenizer.model") == nil && read(store, "tokenizer.model.part") == nil)
     }
 
+    @Test func cancellingAnswersWhileAFileIsBeingChecked() async throws {
+        defer { cleanUp() }
+        FakeServer.hosts.withLock { $0[host] = .init() }
+        let size: Int64 = 12_000_000_000
+        let store = ModelStore(
+            root: root, folder: "big", keepsCompiledCopy: false,
+            manifest: ModelManifest(baseURL: URL(string: "https://\(host)/")!, files: [ModelFile(path: "big", size: size, sha256: "")]),
+            session: FakeServer.session(), availableBytes: { .max })
+        try writePart(store, "big", "")
+        let part = store.modelDirectory.appending(path: "big.part")
+        // Sparse, so it takes no space.
+        let handle = try FileHandle(forWritingTo: part)
+        try handle.truncate(atOffset: UInt64(size))
+        try handle.close()
+        let download = Task { try await store.download { _ in } }
+        try await Task.sleep(for: .milliseconds(200))
+        let started = ContinuousClock.now
+        download.cancel()
+        await #expect(throws: CancellationError.self) { try await download.value }
+        #expect(ContinuousClock.now - started < .seconds(1))
+        // It continues from here the next time.
+        #expect(FileManager.default.fileExists(atPath: part.path))
+    }
+
     @Test func httpErrorKeepsPart() async throws {
         defer { cleanUp() }
         let store = makeStore()
@@ -145,7 +169,7 @@ final class FakeServer: URLProtocol, @unchecked Sendable {
     @Test func refusesWhenDiskIsNearlyFull() async throws {
         defer { cleanUp() }
         let store = makeStore(available: 2_000_000_029)
-        await #expect(throws: ModelStoreError.notEnoughDisk(needed: 2_000_000_030)) { try await store.download { _ in } }
+        await #expect(throws: ModelStoreError.notEnoughDisk(needed: 2_000_000_030, available: 2_000_000_029)) { try await store.download { _ in } }
     }
 
     @Test func plainModelNeedsItsSizePlusTwoGigabytes() async throws {
@@ -153,7 +177,7 @@ final class FakeServer: URLProtocol, @unchecked Sendable {
         let store = makeStore(available: 2_000_000_009, folder: "plain", keepsCompiledCopy: false)
         try writePart(store, "a/weights.bin", "01234")
         #expect(await store.spaceNeeded() == 2_000_000_010)
-        await #expect(throws: ModelStoreError.notEnoughDisk(needed: 2_000_000_010)) { try await store.download { _ in } }
+        await #expect(throws: ModelStoreError.notEnoughDisk(needed: 2_000_000_010, available: 2_000_000_009)) { try await store.download { _ in } }
     }
 
     @Test func twoModelsShareARootWithoutTouchingEachOther() async throws {

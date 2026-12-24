@@ -3,7 +3,7 @@ import Foundation
 
 public enum ModelStoreError: Error, Equatable {
     case checksumMismatch(String)
-    case notEnoughDisk(needed: Int64)
+    case notEnoughDisk(needed: Int64, available: Int64)
     case http(Int)
 }
 
@@ -79,7 +79,7 @@ public actor ModelStore {
     /// Continues where an earlier download stopped. `progress` receives the total bytes on disk.
     public func download(progress: @escaping @Sendable (Int64) -> Void) async throws {
         let needed = spaceNeeded()
-        if let available = availableBytes(), available < needed { throw ModelStoreError.notEnoughDisk(needed: needed) }
+        if let available = availableBytes(), available < needed { throw ModelStoreError.notEnoughDisk(needed: needed, available: available) }
 
         let isCompiled = hasCompiledModel()
         // A damaged or older copy would be loaded instead of the new files.
@@ -230,7 +230,10 @@ public actor ModelStore {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
         var hash = SHA256()
-        while let chunk = try handle.read(upToCount: 4 << 20), !chunk.isEmpty { hash.update(data: chunk) }
+        while let chunk = try handle.read(upToCount: 4 << 20), !chunk.isEmpty {
+            try Task.checkCancellation()
+            hash.update(data: chunk)
+        }
         return hash.finalize().map { String(format: "%02x", $0) }.joined()
     }
 }

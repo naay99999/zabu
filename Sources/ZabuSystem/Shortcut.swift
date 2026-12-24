@@ -25,6 +25,8 @@ public enum Shortcut {
             || modifiers.contains(.control) && !modifiers.isDisjoint(with: [.shift, .command])
         guard keyCode != UInt16(kVK_Escape), hasModifier || functionKeys[Int(keyCode)] != nil else { return nil }
         let carbon = modifierKeys.filter { modifiers.contains($0.flag) }.reduce(0) { $0 | $1.carbon }
+        // The mic key arrives as F18 while it is Zabu's.
+        if Int(keyCode) == kVK_F18, carbon == optionKey { return .optionMicKey }
         return .combo(keyCode: UInt32(keyCode), carbonModifiers: UInt32(carbon))
     }
 

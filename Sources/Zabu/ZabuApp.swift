@@ -44,6 +44,7 @@ import ZabuSystem
         Task {
             await model.start()
             if !model.isSetUp { windows.show(.onboarding) }
+            if model.speech.status == .ready { await model.loadSpeech() }
         }
     }
 

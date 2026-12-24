@@ -5,6 +5,8 @@ import ZabuCore
 public enum HotkeyError: Error {
     case unavailable(OSStatus)
     case accessibilityRequired
+    /// A key that would never arrive.
+    case unsupported
 }
 
 /// Reports press and release of the talk key and the AI key anywhere in the system.

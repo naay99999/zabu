@@ -14,6 +14,12 @@ import ZabuCore
         #expect(Shortcut.hotkey(keyCode: UInt16(kVK_Space), modifiers: [.option]) == .combo(keyCode: 49, carbonModifiers: UInt32(optionKey)))
         #expect(Shortcut.hotkey(keyCode: UInt16(kVK_F6), modifiers: [.function]) == .combo(keyCode: UInt32(kVK_F6), carbonModifiers: 0))
     }
+    @Test func theMicKeyWithOptionIsRecognised() {
+        // Zabu turns the mic key into F18.
+        #expect(Shortcut.hotkey(keyCode: UInt16(kVK_F18), modifiers: [.option]) == .optionMicKey)
+        #expect(Shortcut.hotkey(keyCode: UInt16(kVK_F18), modifiers: [.option, .function]) == .optionMicKey)
+        #expect(Shortcut.hotkey(keyCode: UInt16(kVK_F18), modifiers: [.option, .shift]) != .optionMicKey)
+    }
     @Test func rejectsKeysNeededForTyping() {
         #expect(Shortcut.hotkey(keyCode: UInt16(kVK_ANSI_A), modifiers: []) == nil)
         #expect(Shortcut.hotkey(keyCode: UInt16(kVK_ANSI_A), modifiers: [.shift]) == nil)

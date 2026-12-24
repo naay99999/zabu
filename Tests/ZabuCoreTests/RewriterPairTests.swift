@@ -83,6 +83,12 @@ private final class FakeModel: TextRewriter {
         #expect(log.all == ["load thai", "write thai", "unload thai", "load english", "write english"])
     }
 
+    @Test func aCorrectionThatStaysInIsMentioned() async throws {
+        thai.set { $0.answer = "ส่งวันจันทร์ เอ้ย ส่งวันอังคาร" }
+        let result = try await pair().rewrite(RewriteRequest(text: corrected, mode: .translate))
+        #expect(result == RewriteOutput(text: "ส่งวันจันทร์ เอ้ย ส่งวันอังคาร", mayKeepCorrection: true))
+    }
+
     @Test(arguments: ["missing", "load", "write", "unusable"])
     func withoutTheRewriterACorrectionIsTranslatedAsItIs(problem: String) async throws {
         thai.set {

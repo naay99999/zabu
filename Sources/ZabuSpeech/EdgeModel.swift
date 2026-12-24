@@ -28,7 +28,7 @@ public actor EdgeModel: FrameModel {
     }
 
     private static func resource(_ name: String, _ type: String) throws -> URL {
-        guard let url = resources.url(forResource: name, withExtension: type) else { throw CocoaError(.fileNoSuchFile) }
+        guard let url = resources?.url(forResource: name, withExtension: type) else { throw CocoaError(.fileNoSuchFile) }
         return url
     }
 

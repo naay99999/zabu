@@ -8,7 +8,7 @@ private final class FakeRewriter: TextRewriter {
     struct State {
         var loads = 0, unloads = 0, rewrites = 0, writing = 0
         var unloadedWhileWriting = false
-        var isLoadBlocked = false, isWriteBlocked = false, failsToLoad = false
+        var isLoadBlocked = false, isWriteBlocked = false, isUnloadBlocked = false, failsToLoad = false
     }
     let state = Mutex(State())
     func set(_ change: (inout State) -> Void) { state.withLock { change(&$0) } }
@@ -25,7 +25,10 @@ private final class FakeRewriter: TextRewriter {
         while self[\.isWriteBlocked] { try Task.checkCancellation(); await Task.yield() }
         return RewriteOutput(text: "✓" + request.text)
     }
-    func unload() async { set { $0.unloads += 1; if $0.writing > 0 { $0.unloadedWhileWriting = true } } }
+    func unload() async {
+        set { $0.unloads += 1; if $0.writing > 0 { $0.unloadedWhileWriting = true } }
+        while self[\.isUnloadBlocked] { await Task.yield() }
+    }
 }
 
 @Suite struct RewriterHostTests {
@@ -94,6 +97,23 @@ private final class FakeRewriter: TextRewriter {
         #expect(fake[\.unloads] == 0)
         try await host.prepare(for: .prompt)
         await host.releaseIfIdle()
+        #expect(fake[\.unloads] == 1)
+    }
+
+    @Test func unloadingWaitsForAReleaseThatHasBegun() async throws {
+        let host = host()
+        try await host.prepare(for: .prompt)
+        fake.set { $0.isUnloadBlocked = true }
+        async let release: Void = host.releaseIfIdle()
+        try await wait("never released") { fake[\.unloads] == 1 }
+        let isDone = Mutex(false)
+        let unloading = Task { await host.unload(); isDone.withLock { $0 = true } }
+        try await Task.sleep(for: .milliseconds(50))
+        // Another model may only be loaded once this one is gone.
+        #expect(!isDone.withLock { $0 })
+        fake.set { $0.isUnloadBlocked = false }
+        await unloading.value
+        await release
         #expect(fake[\.unloads] == 1)
     }
 

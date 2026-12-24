@@ -98,6 +98,13 @@ private actor FakeFrames: FrameModel {
         #expect(try await engine.transcribe(audio) == Transcript(text: "ช่วยคอมมิดโค้ด"))
         #expect(await model.calls == 0)
     }
+    @Test func withoutItsFilesBoostingIsOff() async throws {
+        let engine = BoostingEngine(base: FakeBase(["ช่วยคอมมิดโค้ด"]), model: FakeFrames(), pieces: { throw Failure() })
+        await engine.setWords(words)
+        try await engine.prepare()
+        #expect(await engine.listenedWords == nil)
+        #expect(try await engine.transcribe(audio) == Transcript(text: "ช่วยคอมมิดโค้ด"))
+    }
     @Test func onlyTheFirstModelHasToLoad() async throws {
         let engine = BoostingEngine(base: FakeBase([""], fails: true), model: FakeFrames(), pieces: { FakeFrames.pieces })
         await engine.setWords(words)
