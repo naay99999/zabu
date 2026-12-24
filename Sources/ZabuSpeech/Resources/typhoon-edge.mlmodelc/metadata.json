@@ -1,0 +1,98 @@
+[
+  {
+    "metadataOutputVersion" : "3.0",
+    "storagePrecision" : "Mixed (Float16, Int32, Int8)",
+    "outputSchema" : [
+      {
+        "hasShapeFlexibility" : "0",
+        "isOptional" : "0",
+        "dataType" : "Float32",
+        "formattedType" : "MultiArray (Float32 1 × 376 × 2049)",
+        "shortDescription" : "",
+        "shape" : "[1, 376, 2049]",
+        "name" : "logp",
+        "type" : "MultiArray"
+      }
+    ],
+    "modelParameters" : [
+
+    ],
+    "author" : "SCB 10X (Typhoon ASR Edge), converted for Zabu",
+    "specificationVersion" : 9,
+    "license" : "CC BY-SA 4.0",
+    "mlProgramOperationTypeHistogram" : {
+      "Ios18.expandDims" : 17,
+      "Ios18.mul" : 74,
+      "Ios18.softmax" : 17,
+      "Ios18.floorDiv" : 3,
+      "Ios18.matmul" : 48,
+      "Ios18.logicalNot" : 2,
+      "Ios18.sigmoid" : 16,
+      "Split" : 16,
+      "Select" : 48,
+      "Tile" : 8,
+      "Ios18.add" : 121,
+      "Ios18.layerNorm" : 80,
+      "Ios18.reshape" : 97,
+      "Pad" : 32,
+      "Ios18.linear" : 161,
+      "Ios18.conv" : 22,
+      "Ios18.relu" : 3,
+      "Ios18.sub" : 3,
+      "Ios18.logicalAnd" : 2,
+      "Ios18.silu" : 48,
+      "Ios18.transpose" : 117,
+      "Ios18.cast" : 10,
+      "Ios18.less" : 5,
+      "Ios18.log" : 1,
+      "Ios18.sliceByIndex" : 32,
+      "Ios18.constexprBlockwiseShiftScale" : 199
+    },
+    "computePrecision" : "Mixed (Float16, Float32, Int32)",
+    "isUpdatable" : "0",
+    "stateSchema" : [
+
+    ],
+    "availability" : {
+      "macOS" : "15.0",
+      "tvOS" : "18.0",
+      "visionOS" : "2.0",
+      "watchOS" : "11.0",
+      "iOS" : "18.0",
+      "macCatalyst" : "18.0"
+    },
+    "modelType" : {
+      "name" : "MLModelType_mlProgram"
+    },
+    "inputSchema" : [
+      {
+        "hasShapeFlexibility" : "0",
+        "isOptional" : "0",
+        "dataType" : "Float32",
+        "formattedType" : "MultiArray (Float32 1 × 80 × 3001)",
+        "shortDescription" : "",
+        "shape" : "[1, 80, 3001]",
+        "name" : "mel",
+        "type" : "MultiArray"
+      },
+      {
+        "hasShapeFlexibility" : "0",
+        "isOptional" : "0",
+        "dataType" : "Int32",
+        "formattedType" : "MultiArray (Int32 1)",
+        "shortDescription" : "",
+        "shape" : "[1]",
+        "name" : "length",
+        "type" : "MultiArray"
+      }
+    ],
+    "userDefinedMetadata" : {
+      "com.github.apple.coremltools.conversion_date" : "2026-12-24",
+      "com.github.apple.coremltools.source" : "torch==2.8.0",
+      "com.github.apple.coremltools.version" : "9.0",
+      "com.github.apple.coremltools.source_dialect" : "TorchScript"
+    },
+    "generatedClassName" : "typhoon_edge",
+    "method" : "predict"
+  }
+]
