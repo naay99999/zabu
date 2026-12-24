@@ -1,0 +1,34 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    # Apple silicon with Xcode 27. https://github.com/actions/runner-images
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/org.swift.swiftpm
+          key: swiftpm-${{ hashFiles('Package.resolved') }}
+      # The default build system would need Xcode's Metal Toolchain for MLX.
+      - run: swift build --build-system native --build-tests --only-use-versions-from-resolved-file
+      # Tests that need the models and recordings of a developer's Mac skip themselves.
+      - run: swift test --build-system native --skip-build
+      - run: bash -n scripts/build-app.sh scripts/make-dmg.sh scripts/fetch-metallib.sh scripts/third-party-licenses.sh
