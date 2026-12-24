@@ -53,8 +53,8 @@ import ZabuCore
         broken.hotkeyProblem = L("มีแอปอื่นเปลี่ยนการทำงานของปุ่มไมค์ไว้แล้ว เลือกปุ่มอื่นแทน", "Another app has changed the mic key. Choose a different key.")
 
         let one = CorrectionView(model: taught, original: "สร้างบาสใหม่", replacements: []) {}
-        try photograph(OnboardingView(model: empty) {}, "w1-onboarding")
-        try photograph(OnboardingView(model: broken) {}, "w2-onboarding-problems")
+        try photograph(OnboardingView(model: empty, session: PracticeSession(model: empty, kind: .firstRun)) {}, "w1-onboarding")
+        try photograph(OnboardingView(model: broken, session: PracticeSession(model: broken, kind: .firstRun)) {}, "w2-onboarding-problems")
         try photograph(SettingsView(model: taught), "w3-general")
         try photograph(GeneralSettings(model: taught).frame(width: 580, height: 1000), "w3-general-all")
         for (index, activity) in [
@@ -77,6 +77,8 @@ import ZabuCore
         used.remember(HistoryEntry(
             transcript: "เปิดไฟล์ config ดูก่อนว่า port อะไร แล้วเปลี่ยนเป็น 8080 จากนั้น restart server",
             rewrite: "1. เปิดไฟล์ config ดูว่า port อะไร\n2. เปลี่ยนเป็น 8080\n3. restart server", mode: .prompt))
+        try photographPractice(try model("practice"))
+        try photograph(CorrectionView(model: taught, original: "นัดบ้านพรุ่งนี้ แล้วสร้างบ้านใหม่", edited: "นัด Baan พรุ่งนี้ แล้วสร้างบ้านใหม่", replacements: []) {}, "w10-correction-warning")
         func sized(_ view: some View) -> some View { view.frame(width: 580, height: 520) }
         try photograph(sized(AISettings(model: used)), "h1-ai")
         try photograph(sized(ModelsSettings(model: used)), "h2-models")
@@ -103,6 +105,43 @@ import ZabuCore
         try photograph(CorrectionView(
             model: taught, original: "เปิด บาส แล้ว แก้ บัก ใน รีดัก กับ สไตร ก่อน ดีพลอย ขึ้น เวอเซล",
             edited: "เปิด branch แล้ว แก้ bug ใน Redux กับ Stripe ก่อน deploy ขึ้น Vercel", replacements: []) {}, "w9-correction-many")
+    }
+
+    private func photographPractice(_ model: AppModel) throws {
+        func session(_ kind: PracticeSession.Kind = .again) -> PracticeSession {
+            let session = PracticeSession(model: model, kind: kind)
+            session.isFront = { true }
+            return session
+        }
+        func say(_ text: String, _ session: PracticeSession) throws {
+            let receive = try #require(session.receiver())
+            receive(HistoryEntry(transcript: text))
+        }
+        func page(_ name: String, _ readiness: PracticePage.Readiness = .ready, saying text: String? = nil) throws {
+            let session = session()
+            if let text { try say(text, session) }
+            try photograph(PracticePage(model: model, session: session, readiness: readiness).frame(minHeight: 280).padding(24).frame(width: 520), name)
+        }
+        try page("p1-waiting")
+        try page("p2-loading", .loading)
+        try page("p2-failed", .failed)
+        try page("p3-correct", saying: "สร้าง branch ใหม่แล้ว push ขึ้น GitHub")
+        try page("p4-misheard", saying: "สร้างบ้านใหม่แล้ว push ขึ้น GitHub")
+        try page("p5-misheard-two", saying: "สร้างบ๊านใหม่แล้วพุธขึ้น GitHub")
+        try page("p6-other-words", saying: "สร้าง branch ใหม่แล้ว push ขึ้นกิ๊ฟฮับ")
+        try page("p7-again", saying: "วันนี้อากาศดีมาก")
+        let whole = session(.firstRun)
+        for name in ["p0-checklist", "p8-practice", "p9-comfort", "p9-ai", "p9-summary-empty"] {
+            try photograph(OnboardingView(model: model, session: whole) {}, name)
+            whole.skipPage()
+        }
+        let done = session()
+        try say("สร้างบ๊านใหม่แล้วพุธขึ้น GitHub", done)
+        done.learnAndContinue()
+        done.skipPage()
+        try photograph(OnboardingView(model: model, session: done) {}, "p9-summary")
+        let tried = HistoryEntry(transcript: AIPage.example, rewrite: "ส่งงานวันอังคาร", mode: .prompt)
+        try photograph(AITrial(heard: tried, key: "⌥F5", mode: .prompt).padding(24).frame(width: 520), "p9-ai-tried")
     }
 
     private func photograph(_ view: some View, _ name: String) throws {

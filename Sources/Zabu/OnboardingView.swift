@@ -3,6 +3,7 @@ import ZabuCore
 
 struct OnboardingView: View {
     let model: AppModel
+    let session: PracticeSession
     let close: () -> Void
 
     var body: some View {
@@ -13,7 +14,7 @@ struct OnboardingView: View {
             }
             .padding(EdgeInsets(top: 14, leading: 24, bottom: 14, trailing: 24))
             .background(ZabuTint())
-            steps.padding(24)
+            page.padding(24)
         }
         .frame(width: 520)
         .task {
@@ -22,6 +23,18 @@ struct OnboardingView: View {
                 model.refreshPermissions()
                 try? await Task.sleep(for: .seconds(1))
             }
+        }
+    }
+
+    @ViewBuilder private var page: some View {
+        switch session.page {
+        case .checklist: steps
+        case .practice:
+            PracticePage(model: model, session: session, readiness: model.controller.isLoaded ? .ready : model.controller.loadFailed ? .failed : .loading)
+                .frame(minHeight: 280)
+        case .comfort: ComfortPage(model: model, session: session)
+        case .ai: AIPage(model: model, session: session).frame(minHeight: 280)
+        case .summary: SummaryPage(session: session, close: close)
         }
     }
 
@@ -48,8 +61,9 @@ struct OnboardingView: View {
             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
 
             HStack {
+                Button(L("ข้าม", "Skip"), action: close).disabled(!model.isSetUp)
                 Spacer()
-                Button(L("เริ่มใช้งาน", "Get started"), action: close).keyboardShortcut(.defaultAction).disabled(!model.isSetUp)
+                Button(L("ลองพูดกับซาบู", "Try talking to Zabu")) { session.skipPage() }.keyboardShortcut(.defaultAction).disabled(!model.isSetUp)
             }
         }
     }

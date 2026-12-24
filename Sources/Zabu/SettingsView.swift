@@ -5,6 +5,7 @@ import ZabuSystem
 struct SettingsView: View {
     @Bindable var model: AppModel
     var openHistory: () -> Void = {}
+    var openPractice: () -> Void = {}
 
     var body: some View {
         VStack(spacing: 0) {
@@ -23,7 +24,7 @@ struct SettingsView: View {
         TabView(selection: $model.settingsTab) {
             GeneralSettings(model: model).tabItem { Label(L("ทั่วไป", "General"), systemImage: "gearshape") }.tag(AppModel.SettingsTab.general)
             AISettings(model: model).tabItem { Label(L("ปุ่ม AI", "AI Key"), systemImage: "sparkles") }.tag(AppModel.SettingsTab.ai)
-            VocabularySettings(model: model).tabItem { Label(L("ศัพท์", "Words"), systemImage: "character.book.closed") }
+            VocabularySettings(model: model, openPractice: openPractice).tabItem { Label(L("ศัพท์", "Words"), systemImage: "character.book.closed") }
                 .tag(AppModel.SettingsTab.words)
             ModelsSettings(model: model).tabItem { Label(L("โมเดล", "Models"), systemImage: "internaldrive") }
                 .tag(AppModel.SettingsTab.models)
@@ -54,17 +55,7 @@ struct GeneralSettings: View {
                     Text(L("แสดงซาบูตอนฟัง", "Show Zabu while listening"))
                     Text(L("การแจ้งปัญหายังขึ้นเสมอ แม้ปิดซาบูไว้", "Problems are always shown, even with Zabu hidden"))
                 }
-                LabeledContent {
-                    VStack(alignment: .trailing, spacing: 8) {
-                        PositionGrid(position: model.settings.barPosition) { position in
-                            model.choose(position)
-                        }
-                        Button(L("ลากวางเอง…", "Place by hand…")) { model.pickBarPosition() }
-                    }
-                } label: {
-                    Text(L("ตำแหน่งบนจอ", "Position on screen"))
-                    Text(model.settings.barPosition.name)
-                }
+                PositionRow(model: model)
                 Toggle(isOn: Binding(
                     get: { model.settings.showsLiveText }, set: { on in model.update { $0.showsLiveText = on } })
                 ) {
@@ -78,17 +69,7 @@ struct GeneralSettings: View {
             }
             LanguagePicker(canReopen: !model.controller.isActive)
             Section(L("การเปิดแอป", "Startup")) {
-                Toggle(L("เปิด Zabu เมื่อเข้าเครื่อง", "Open Zabu at login"), isOn: Binding(
-                    get: { model.loginItemStatus != .off }, set: { model.setOpensAtLogin($0) }))
-                if model.loginItemStatus == .needsApproval {
-                    LabeledContent(L("macOS ปิดไว้ ต้องอนุญาตใน Login Items", "Turned off by macOS. Allow it in Login Items.")) {
-                        Button(L("เปิด System Settings…", "Open System Settings…")) { SystemLoginItem.openSystemSettings() }
-                    }
-                }
-                if model.loginItemFailed {
-                    Label(L("เปลี่ยนไม่สำเร็จ ลองย้าย Zabu ไปไว้ใน Applications", "Could not change it. Try moving Zabu to Applications."), systemImage: "exclamationmark.triangle")
-                        .font(.caption).foregroundStyle(.red)
-                }
+                LoginRows(model: model)
             }
             Section(L("ข้อความ", "Text")) {
                 Toggle(L("ตัดคำติดปาก (เอ่อ อืม เอิ่ม)", "Remove filler words (เอ่อ อืม เอิ่ม)"), isOn: Binding(
@@ -99,8 +80,48 @@ struct GeneralSettings: View {
     }
 }
 
+/// Where the bar appears.
+struct PositionRow: View {
+    let model: AppModel
+
+    var body: some View {
+        LabeledContent {
+            VStack(alignment: .trailing, spacing: 8) {
+                PositionGrid(position: model.settings.barPosition) { position in
+                    model.choose(position)
+                }
+                Button(L("ลากวางเอง…", "Place by hand…")) { model.pickBarPosition() }
+            }
+        } label: {
+            Text(L("ตำแหน่งบนจอ", "Position on screen"))
+            Text(model.settings.barPosition.name)
+        }
+    }
+}
+
+struct LoginRows: View {
+    let model: AppModel
+
+    var body: some View {
+        Group {
+            Toggle(L("เปิด Zabu เมื่อเข้าเครื่อง", "Open Zabu at login"), isOn: Binding(
+                get: { model.loginItemStatus != .off }, set: { model.setOpensAtLogin($0) }))
+            if model.loginItemStatus == .needsApproval {
+                LabeledContent(L("macOS ปิดไว้ ต้องอนุญาตใน Login Items", "Turned off by macOS. Allow it in Login Items.")) {
+                    Button(L("เปิด System Settings…", "Open System Settings…")) { SystemLoginItem.openSystemSettings() }
+                }
+            }
+            if model.loginItemFailed {
+                Label(L("เปลี่ยนไม่สำเร็จ ลองย้าย Zabu ไปไว้ใน Applications", "Could not change it. Try moving Zabu to Applications."), systemImage: "exclamationmark.triangle")
+                    .font(.caption).foregroundStyle(.red)
+            }
+        }
+    }
+}
+
 struct VocabularySettings: View {
     let model: AppModel
+    var openPractice: () -> Void = {}
     @State private var term = ""
     @State private var aliases = ""
 
@@ -115,6 +136,7 @@ struct VocabularySettings: View {
                 ZabuBanner(.greeting) {
                     Text(count == 0 ? L("ซาบูยังไม่รู้จักคำของคุณ", "Zabu does not know your words yet") : L("ซาบูจำคำของคุณได้ \(count) คำแล้ว", "Words Zabu learned from you: \(count)")).font(.headline)
                     Text(L("แก้คำที่ผิดในหน้าต่างประวัติ หรือเพิ่มเองด้านล่าง", "Correct words in the history window, or add them below")).foregroundStyle(.secondary)
+                    Button(L("ฝึกกับซาบู…", "Practise with Zabu…"), action: openPractice).disabled(model.speech.status != .ready)
                 }
                 .padding(.vertical, 6)
             }

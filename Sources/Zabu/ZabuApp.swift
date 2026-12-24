@@ -60,8 +60,8 @@ import ZabuSystem
 }
 
 /// Plain windows, because a menu bar app has no scene that is always there to open them from.
-@MainActor final class Windows {
-    enum Kind: CaseIterable { case onboarding, settings, correction, example, history, about }
+@MainActor final class Windows: NSObject, NSWindowDelegate {
+    enum Kind: CaseIterable { case onboarding, practice, settings, correction, example, history, about }
 
     private let model: AppModel
     private var open: [Kind: NSWindow] = [:]
@@ -73,6 +73,9 @@ import ZabuSystem
     func show(_ kind: Kind) {
         // These always start from the latest text.
         if kind == .correction || kind == .example { close(kind) }
+        // Only one of these can listen.
+        if kind == .onboarding { close(.practice) }
+        if kind == .practice { close(.onboarding) }
         let window = open[kind] ?? make(kind)
         open[kind] = window
         NSApp.activate()
@@ -83,14 +86,26 @@ import ZabuSystem
         open.removeValue(forKey: kind)?.close()
     }
 
+    /// Only the practice windows report this. The next time starts from the beginning.
+    func windowWillClose(_ notification: Notification) {
+        open = open.filter { $0.value !== notification.object as? NSWindow }
+        model.practice = nil
+    }
+
     private func make(_ kind: Kind) -> NSWindow {
         let window: NSWindow
         switch kind {
-        case .onboarding:
-            window = NSWindow(contentViewController: NSHostingController(rootView: OnboardingView(model: model) { [weak self] in self?.close(.onboarding) }))
-            window.title = L("เริ่มใช้ Zabu", "Welcome to Zabu")
+        case .onboarding, .practice:
+            let session = PracticeSession(model: model, kind: kind == .onboarding ? .firstRun : .again)
+            let view = OnboardingView(model: model, session: session) { [weak self] in self?.close(kind) }
+            window = NSWindow(contentViewController: NSHostingController(rootView: view))
+            window.title = kind == .onboarding ? L("เริ่มใช้ Zabu", "Welcome to Zabu") : L("ฝึกกับซาบู", "Practise with Zabu")
+            session.isFront = { [weak window] in NSApp.isActive && window?.isKeyWindow == true }
+            model.practice = session
+            window.delegate = self
         case .settings:
-            window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model) { [weak self] in self?.show(.history) }))
+            window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(
+                model: model, openHistory: { [weak self] in self?.show(.history) }, openPractice: { [weak self] in self?.show(.practice) })))
             window.title = L("ตั้งค่า Zabu", "Zabu Settings")
         case .correction:
             let view = CorrectionView(

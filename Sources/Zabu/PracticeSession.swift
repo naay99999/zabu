@@ -14,7 +14,7 @@ import ZabuCore
     }
 
     private let model: AppModel
-    private let kind: Kind
+    let kind: Kind
     private(set) var page: Page
     private(set) var index = 0
     /// Only kept until the next sentence.

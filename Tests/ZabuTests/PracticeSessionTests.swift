@@ -126,4 +126,16 @@ import ZabuCore
         try say(HistoryEntry(transcript: "ส่งงานวันจันทร์ เอ้ย วันอังคาร", rewrite: "ส่งงานวันอังคาร", mode: .prompt), to: session)
         #expect(session.heard?.rewrite == "ส่งงานวันอังคาร" && session.result == nil)
     }
+
+    /// Teaching บ้าน as a name changes it in every sentence, so that takes a decision.
+    @Test func anOrdinaryWordStartsUnticked() {
+        func starts(_ heard: String, _ wanted: String, _ replacements: [Correction] = []) -> Bool {
+            CorrectionView.isChosenAtFirst(Correction(heard: heard, wanted: wanted), replacements: replacements)
+        }
+        #expect(!starts("บ้าน", "Baan"))
+        #expect(starts("บ้าน", "branch"))
+        #expect(starts("skype", "Stripe"))
+        // Counted as the model heard it.
+        #expect(!starts("Bass", "Baas", [Correction(heard: "บาส", wanted: "Bass")]))
+    }
 }

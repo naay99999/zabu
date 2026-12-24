@@ -7,7 +7,8 @@ struct CorrectionView: View {
     private let original: String
     private let replacements: [Correction]
     @State private var edited: String
-    @State private var rejected: Set<String> = []
+    /// What the user ticked or unticked, by heard form.
+    @State private var chosen: [String: Bool] = [:]
 
     init(model: AppModel, original: String, edited: String? = nil, replacements: [Correction], close: @escaping () -> Void) {
         self.model = model
@@ -15,6 +16,25 @@ struct CorrectionView: View {
         self.original = original
         self.replacements = replacements
         _edited = State(initialValue: edited ?? original)
+    }
+
+    /// An ordinary word that would change in every sentence takes a decision.
+    static func isChosenAtFirst(_ correction: Correction, replacements: [Correction]) -> Bool {
+        !scopes(of: correction, replacements).contains(.everywhereThoughOrdinary)
+    }
+
+    private static func scopes(of correction: Correction, _ replacements: [Correction]) -> [CodeContext.Scope] {
+        UserSettings.asHeard(correction, replacements: replacements).map { CodeContext.scope(heard: $0.heard, term: $0.wanted) }
+    }
+
+    private func isChosen(_ correction: Correction) -> Bool {
+        chosen[correction.heard] ?? Self.isChosenAtFirst(correction, replacements: replacements)
+    }
+
+    private func note(_ correction: Correction) -> String? {
+        let scopes = Self.scopes(of: correction, replacements)
+        if scopes.contains(.everywhereThoughOrdinary) { return L("คำนี้เป็นคำไทยทั่วไป จะถูกเปลี่ยนทุกครั้ง", "This is an ordinary Thai word and will change every time") }
+        return scopes.contains(.aboutCode) ? L("แก้เฉพาะตอนพูดเรื่องโค้ด", "Only when talking about code") : nil
     }
 
     var body: some View {
@@ -43,14 +63,14 @@ struct CorrectionView: View {
                 Button(L("ยกเลิก", "Cancel"), action: close).keyboardShortcut(.cancelAction)
                 Button(corrections.count > 1 ? L("จำคำเหล่านี้", "Remember these") : L("จำคำนี้", "Remember this")) {
                     model.update { settings in
-                        for correction in corrections where !rejected.contains(correction.heard) {
+                        for correction in corrections where isChosen(correction) {
                             settings.learn(correction, replacements: replacements)
                         }
                     }
                     close()
                 }
                 .keyboardShortcut(.defaultAction)
-                .disabled(corrections.allSatisfy { rejected.contains($0.heard) })
+                .disabled(!corrections.contains(where: isChosen))
             }
         }
         .padding(20)
@@ -62,10 +82,10 @@ struct CorrectionView: View {
         return VStack(alignment: .leading, spacing: 6) {
             ForEach(corrections, id: \.heard) { correction in
                 Toggle(isOn: Binding(
-                    get: { !rejected.contains(correction.heard) },
-                    set: { on in if on { rejected.remove(correction.heard) } else { rejected.insert(correction.heard) } })
+                    get: { isChosen(correction) }, set: { chosen[correction.heard] = $0 })
                 ) {
                     Text("\(Text(correction.heard).strikethrough().foregroundStyle(.secondary)) \(joiner) \(Text(correction.wanted).bold())")
+                    if let note = note(correction) { Text(note) }
                 }
                 .accessibilityLabel(L("จำ \(correction.heard) เป็น \(correction.wanted)", "Remember \(correction.heard) as \(correction.wanted)"))
             }
