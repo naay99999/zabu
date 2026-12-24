@@ -138,4 +138,36 @@ import Testing
         expected.mode = .fast
         #expect(SettingsStore(url: url).load() == expected)
     }
+
+    // MARK: Boosting
+
+    private let dev = [VocabularyEntry(term: "commit", aliases: ["คอมมิต"]), VocabularyEntry(term: "push", aliases: ["พุช"])]
+
+    @Test func olderFileTurnsBoostingOnAndOffIsKept() throws {
+        #expect(try JSONDecoder().decode(UserSettings.self, from: Data(#"{"mode":"fast"}"#.utf8)).boostsWords)
+        var settings = UserSettings()
+        settings.boostsWords = false
+        #expect(try !JSONDecoder().decode(UserSettings.self, from: JSONEncoder().encode(settings)).boostsWords)
+    }
+    @Test func listensForTheWordsThatAreOn() {
+        var settings = UserSettings()
+        settings.vocabulary = [.init(term: "Redux", aliases: ["รีดัก"])]
+        settings.disabledBuiltIn = ["push"]
+        #expect(settings.wordsToListenFor(dev: dev)?.map(\.term) == ["Redux", "commit"])
+        settings.useDevVocabulary = false
+        #expect(settings.wordsToListenFor(dev: dev)?.map(\.term) == ["Redux"])
+        settings.vocabulary = []
+        #expect(settings.wordsToListenFor(dev: dev) == nil)
+    }
+    @Test func listensForNothingWhenSwitchedOff() {
+        var settings = UserSettings()
+        settings.boostsWords = false
+        #expect(settings.wordsToListenFor(dev: dev) == nil)
+    }
+    @Test func countsTheWordsThatDoNotFit() {
+        var settings = UserSettings()
+        #expect(settings.wordsLeftOut(dev: dev) == 0)
+        settings.vocabulary = (1...149).map { .init(term: "w\($0)", aliases: ["a\($0)"]) }
+        #expect(settings.wordsLeftOut(dev: dev) == 1)
+    }
 }

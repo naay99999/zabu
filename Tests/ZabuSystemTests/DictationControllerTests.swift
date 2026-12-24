@@ -615,7 +615,7 @@ private actor FakeRewriter: TextRewriter {
     }
 
     @Test func saysHowToStopALongRewrite() async {
-        let c = await makeController(slowAfter: .milliseconds(20))
+        let c = await makeController(slowAfter: .milliseconds(400))
         await speakToAI(c)
         await wait { c.activity == .rewriting(.prompt, isSlow: true) }
         #expect(c.activity == .rewriting(.prompt, isSlow: true))

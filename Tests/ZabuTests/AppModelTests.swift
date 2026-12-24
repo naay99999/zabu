@@ -191,4 +191,27 @@ import ZabuSystem
         model.shutDown()
         #expect(!FileManager.default.fileExists(atPath: historyFile.path))
     }
+
+    // MARK: Boosting
+
+    @Test func theEngineFollowsTheWordLists() async {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let model = AppModel(folder: folder, loginItem: login)
+        func terms() async -> [String]? {
+            await model.wordsUpdate?.value
+            return await model.engine.listenedWords?.map(\.term)
+        }
+        await model.loadSpeech()
+        #expect(await terms()?.count == model.devVocabulary.count)
+        model.update { $0.learn(Correction(heard: "รีดัก", wanted: "Reduxx")) }
+        #expect(await terms()?.first == "Reduxx")
+        model.update { $0.disabledBuiltIn = ["commit"] }
+        #expect(await terms()?.contains("commit") == false)
+        model.update { $0.vocabulary = [] }
+        #expect(await terms()?.contains("Reduxx") == false)
+        model.update { $0.boostsWords = false }
+        #expect(await terms() == nil)
+        model.update { $0.boostsWords = true }
+        #expect(await terms()?.isEmpty == false)
+    }
 }

@@ -16,6 +16,8 @@
 
 Zabu แก้คำทับศัพท์สาย dev ให้ (คอมมิต → commit) ตัดคำติดปาก และจำคำที่คุณแก้จากหน้าต่าง **ประวัติ** ไม่กด Enter ให้ คุณจึงได้อ่านก่อนส่งเสมอ
 
+คำที่คุณสอนและศัพท์ dev ยังถูก **ตั้งใจฟัง** ด้วยโมเดลเล็กอีกตัวที่มากับแอป ใน[ชุดทดสอบ](Tests/BoostCases/README.md)เสียงจริง 10 ประโยค ได้ศัพท์ถูกเพิ่มจาก 29 เป็น 34 จาก 44 คำ และเพิ่มเวลาราว 0.03 วินาที ฟังได้สูงสุด 150 คำ ปิดได้ในหน้าตั้งค่า แท็บศัพท์
+
 ## ปุ่ม AI (ทดลอง)
 
 กด **⌥F5** แทน F5 แล้ว Zabu จะเรียบเรียงสิ่งที่พูดก่อนวาง ตัดส่วนที่พูดแก้กลางประโยค และจัดเป็นข้อเมื่อสั่งหลายอย่าง เลือกโหมดได้จากเมนู: คำสั่ง AI, สุภาพ, กันเอง, ทางการ ต้องดาวน์โหลดโมเดลเพิ่ม 2.27 GB และทำงานในเครื่องเหมือนกัน
@@ -74,3 +76,5 @@ test ที่ใช้โมเดลและเสียงจริงจะ
 โค้ดใช้ [MIT](LICENSE) โมเดลที่แอปดาวน์โหลดคือ [VISAI OpenSpeech](https://huggingface.co/VISAI-AI/visai-openspeech-offline-flash-preview) โดย VISAI AI [แปลงเป็น Core ML](https://huggingface.co/tawankri/visai-openspeech-flash-coreml) โดย tawankri ใช้ [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) เช่นเดียวกับไฟล์ `visai-mel-stats.json` ที่ดึงค่าจากโมเดลนั้น
 
 โมเดลเรียบเรียงข้อความคือ [Typhoon 2.5 4B](https://huggingface.co/tawankri/typhoon2.5-qwen3-4b-mlx-4Bit) โดย SCB 10X แปลงเป็น MLX โดย tawankri ใช้ Apache 2.0 รันด้วย [MLX](https://github.com/ml-explore/mlx) และ [mlx-swift-lm](https://github.com/ml-explore/mlx-swift-lm) (MIT) กับ [swift-transformers](https://github.com/huggingface/swift-transformers) (Apache 2.0)
+
+โมเดลที่ใช้ตั้งใจฟังศัพท์คือ [Typhoon ASR Edge](https://huggingface.co/typhoon-ai/typhoon-asr-edge) โดย SCB 10X โครงการนี้แปลงเฉพาะส่วน encoder กับ CTC เป็น Core ML แบบ 8 บิต ([วิธีแปลง](scripts/edge/convert.py)) ไฟล์ที่แปลงแล้วใน `Sources/ZabuSpeech/Resources` ใช้ CC BY-SA 4.0 ไม่ใช่ MIT ส่วนวิธีค้นหาคำใน `WordSearch.swift` และ `ThaiSpelling.swift` ดัดแปลงจาก[โค้ดของ Warit Sirichotedumrong](https://github.com/warit-s/typhoon-asr-edge) ใช้ [Apache 2.0](Licenses/Apache-2.0.txt)

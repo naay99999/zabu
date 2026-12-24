@@ -24,9 +24,25 @@ public struct UserSettings: Codable, Sendable, Equatable {
     public var politeEnding: PoliteEnding = .none
     public var keepsHistory = true
     public var historyDays = 30
+    /// Listens for the words on the lists with a second model.
+    public var boostsWords = true
 
     /// How many heard forms the user has taught, not counting the bundled list.
     public var learnedWordCount: Int { vocabulary.reduce(0) { $0 + $1.aliases.count } }
+
+    /// Nil when there is nothing to listen for.
+    public func wordsToListenFor(dev: [VocabularyEntry]) -> [ListenedWord]? {
+        guard boostsWords else { return nil }
+        let words = WordList.words(user: vocabulary, builtIn: useDevVocabulary ? dev : [], disabledBuiltIn: disabledBuiltIn)
+        return words.isEmpty ? nil : words
+    }
+    /// How many words of the lists are too many to listen for.
+    public func wordsLeftOut(dev: [VocabularyEntry]) -> Int {
+        let mine = Set(vocabulary.map { $0.term.lowercased() })
+        let others = useDevVocabulary
+            ? dev.filter { !disabledBuiltIn.contains($0.term) && !mine.contains($0.term.lowercased()) } : []
+        return max(0, mine.count + others.count - WordList.limit)
+    }
 
     public init() {}
 
@@ -49,6 +65,7 @@ public struct UserSettings: Codable, Sendable, Equatable {
         rewriteMode = (try? c.decodeIfPresent(RewriteMode.self, forKey: .rewriteMode)) ?? rewriteMode
         politeEnding = (try? c.decodeIfPresent(PoliteEnding.self, forKey: .politeEnding)) ?? politeEnding
         keepsHistory = (try? c.decodeIfPresent(Bool.self, forKey: .keepsHistory)) ?? keepsHistory
+        boostsWords = (try? c.decodeIfPresent(Bool.self, forKey: .boostsWords)) ?? boostsWords
         historyDays = (try? c.decodeIfPresent(Int.self, forKey: .historyDays)) ?? historyDays
     }
 

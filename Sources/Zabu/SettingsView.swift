@@ -117,6 +117,18 @@ struct VocabularySettings: View {
                 }
                 .padding(.vertical, 6)
             }
+            Section {
+                Toggle(isOn: Binding(
+                    get: { model.settings.boostsWords }, set: { on in model.update { $0.boostsWords = on } })
+                ) {
+                    Text("ตั้งใจฟังศัพท์ในรายการนี้")
+                    Text("ได้ยินคำที่คุณสอนและศัพท์ dev แม่นขึ้น ใช้เวลาเพิ่มไม่ถึง 0.1 วินาที")
+                }
+                if model.settings.boostsWords, model.settings.wordsLeftOut(dev: model.devVocabulary) > 0 {
+                    Text("ตั้งใจฟังได้ \(WordList.limit) คำ เริ่มจากคำที่คุณสอนล่าสุด คำที่เหลือยังถูกแก้ให้ตามปกติ")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
             Section("ศัพท์ของฉัน") {
                 ForEach(model.settings.vocabulary) { entry in
                     LabeledContent(entry.term) {
@@ -187,6 +199,9 @@ struct AboutView: View {
             Link("โมเดลต้นฉบับ", destination: URL(string: "https://huggingface.co/VISAI-AI/visai-openspeech-offline-flash-preview")!)
             Link("ไฟล์ Core ML", destination: URL(string: "https://huggingface.co/tawankri/visai-openspeech-flash-coreml")!)
             Link("CC BY-SA 4.0", destination: URL(string: "https://creativecommons.org/licenses/by-sa/4.0/")!)
+            Text("Typhoon ASR Edge โดย SCB 10X ใช้ตั้งใจฟังศัพท์ในรายการ Zabu แปลงเป็น Core ML แบบ 8 บิตและรวมไว้ในแอป ไฟล์ที่แปลงแล้วใช้ CC BY-SA 4.0 เช่นกัน วิธีค้นหาคำดัดแปลงจากโค้ดของ Warit Sirichotedumrong (Apache 2.0)")
+            Link("Typhoon ASR Edge", destination: URL(string: "https://huggingface.co/typhoon-ai/typhoon-asr-edge")!)
+            Link("โค้ดค้นหาคำ", destination: URL(string: "https://github.com/warit-s/typhoon-asr-edge")!)
             Text("โมเดลเรียบเรียง").font(.headline)
             Text("Typhoon 2.5 โดย SCB 10X แปลงเป็น MLX โดย tawankri ใช้สัญญาอนุญาต Apache 2.0 ทำงานด้วย MLX และ mlx-swift-lm (MIT) กับ swift-transformers (Apache 2.0)")
             Link("ไฟล์ MLX", destination: URL(string: "https://huggingface.co/tawankri/typhoon2.5-qwen3-4b-mlx-4Bit")!)

@@ -44,7 +44,9 @@ import ZabuSystem
     @ObservationIgnored private var historyVersion = 0
     /// Called when the user needs to see the models page.
     @ObservationIgnored var showModels: (() -> Void)?
-    @ObservationIgnored private let engine: VisaiEngine
+    @ObservationIgnored private let visai: VisaiEngine
+    @ObservationIgnored let engine: BoostingEngine
+    @ObservationIgnored private(set) var wordsUpdate: Task<Void, Never>?
     @ObservationIgnored private let rewriter: RewriterHost
     @ObservationIgnored private let recorder = AudioRecorder()
     @ObservationIgnored private let character: CharacterPanel
@@ -60,9 +62,11 @@ import ZabuSystem
         let settingsStore = SettingsStore(url: folder.appending(path: "settings.json"))
         let settings = settingsStore.load()
         let store = ModelStore(root: folder.appending(path: "Models"), manifest: .visaiOffline)
-        let engine = VisaiEngine(modelDirectory: store.modelDirectory, compiledCache: store.compiledCache, mode: settings.mode)
+        let visai = VisaiEngine(modelDirectory: store.modelDirectory, compiledCache: store.compiledCache, mode: settings.mode)
+        let engine = BoostingEngine(base: visai)
         self.settingsStore = settingsStore
         self.settings = settings
+        self.visai = visai
         self.engine = engine
         speech = ModelDownloads(store: store)
         let historyStore = HistoryStore(url: folder.appending(path: "history.json"))
@@ -101,9 +105,10 @@ import ZabuSystem
         controller.onEntry = { [weak self] in self?.remember($0) }
         controller.onRewriterMissing = { [weak self] in self?.showModels?() }
         speech.onReady = { [weak self] in await self?.loadSpeech() }
-        speech.willDelete = { [controller, engine] in
+        speech.willDelete = { [controller, engine, visai] in
             controller.unload()
             await engine.unload()
+            await visai.unload()
         }
         rewriting.willDelete = { [controller] in
             if controller.activeMode != nil { controller.cancel() }
@@ -155,6 +160,7 @@ import ZabuSystem
     }
 
     func loadSpeech() async {
+        updateListenedWords()
         await controller.load()
         if controller.isLoaded { await speech.discardSources() }
     }
@@ -173,6 +179,7 @@ import ZabuSystem
         change(&updated)
         guard updated != settings else { return }
         let modeChanged = updated.mode != settings.mode, daysChanged = updated.historyDays != settings.historyDays
+        let previous = settings
         settings = updated
         settingsBox.value = updated
         applyBarSettings()
@@ -183,7 +190,19 @@ import ZabuSystem
             settingsNotSaved = true
         }
         if daysChanged { forgetOldHistory(now: .now) }
-        if modeChanged { Task { [engine] in await engine.setMode(updated.mode) } }
+        if updated.wordsToListenFor(dev: devVocabulary) != previous.wordsToListenFor(dev: devVocabulary) {
+            updateListenedWords()
+        }
+        if modeChanged { Task { [visai] in await visai.setMode(updated.mode) } }
+    }
+
+    /// One update after the other, so the engine ends up with the latest words.
+    private func updateListenedWords() {
+        let words = settings.wordsToListenFor(dev: devVocabulary), previous = wordsUpdate
+        wordsUpdate = Task { [engine] in
+            await previous?.value
+            await engine.setWords(words)
+        }
     }
 
     // MARK: Hotkey
@@ -315,6 +334,14 @@ import ZabuSystem
 
     private func openPrivacySettings(_ pane: String) {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)")!)
+    }
+
+    /// For release checks: whether this copy of the app has everything that ships inside it.
+    func selfTestResources() async -> Bool {
+        let frames = try? await EdgeModel().frames([Float](repeating: 0, count: 16000))
+        let isGood = frames?.pieces == 2049 && (try? EdgeModel.pieces().count) == 2048 && !devVocabulary.isEmpty
+        print("resources", isGood ? "ok" : "failed")
+        return isGood
     }
 
     /// For release checks: rewrites one made-up sentence with the files and shaders this copy of the app would use.

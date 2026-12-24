@@ -33,6 +33,9 @@ public actor BoostingEngine: TranscriptionEngine {
         self.patience = patience
     }
 
+    /// Nil while boosting is switched off.
+    public var listenedWords: [ListenedWord]? { search == nil ? nil : words }
+
     /// Nil switches boosting off and frees its model.
     public func setWords(_ words: [ListenedWord]?) async {
         guard let words, !words.isEmpty else {

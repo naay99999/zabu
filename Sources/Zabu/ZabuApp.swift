@@ -21,7 +21,11 @@ import ZabuSystem
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if CommandLine.arguments.contains("--self-test-rewrite") {
-            Task { exit(await model.selfTestRewriting() ? 0 : 1) }
+            Task {
+                let hasResources = await model.selfTestResources()
+                let rewrites = await model.selfTestRewriting()
+                exit(hasResources && rewrites ? 0 : 1)
+            }
             return
         }
         // `kill` and Ctrl-C would otherwise end the app without giving the mic key back.
