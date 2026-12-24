@@ -6,7 +6,7 @@
 
 พูดไทยปนอังกฤษ แล้วได้ข้อความที่ cursor ในทุกแอปบน Mac ถอดเสียงบนเครื่องทั้งหมด ฟรี และ open source
 
-> สถานะ: รุ่นทดลอง 0.1.0 ยังไม่ได้เผยแพร่ ([มีอะไรบ้าง](CHANGELOG.md))
+> สถานะ: รุ่นทดลอง 0.1.0 ([มีอะไรบ้าง](CHANGELOG.md))
 
 ## ใช้งาน
 
@@ -36,8 +36,25 @@ Zabu แก้คำทับศัพท์สาย dev ให้ (คอม�
 
 ต้องใช้ Mac ชิป Apple และ macOS 15 ขึ้นไป โมเดลเสียงใช้พื้นที่ 0.4 GB (ตอนดาวน์โหลดต้องมีที่ว่างราว 3 GB) โมเดลปุ่ม AI ใช้เพิ่ม 2.3 GB และโมเดลแปลอีก 2.7 GB
 
-1. เปิดไฟล์ `Zabu-<รุ่น>.dmg` แล้วลาก Zabu ไปที่ Applications ถ้ายังไม่มีไฟล์ในหน้า Releases ให้ build เองตามหัวข้อถัดไป
-2. เปิด Zabu แล้วทำตาม 4 ขั้นในหน้าต่างแรก
+### ผ่าน Homebrew (แนะนำ)
+
+```bash
+brew install --cask naay99999/tap/zabu
+```
+
+| ทำอะไร | คำสั่ง |
+|---|---|
+| อัปเดต | `brew update && brew upgrade --cask naay99999/tap/zabu` |
+| ถอนแอป เก็บข้อมูลไว้ | `brew uninstall --cask naay99999/tap/zabu` |
+| ถอนแอป พร้อมลบประวัติ การตั้งค่า และโมเดล | `brew uninstall --zap --cask naay99999/tap/zabu` |
+
+### ผ่านไฟล์ `.dmg`
+
+โหลด `Zabu-<รุ่น>.dmg` จากหน้า [Releases](https://github.com/naay99999/zabu/releases) แล้วลาก Zabu ไปที่ Applications
+
+### เปิดครั้งแรก
+
+เปิด Zabu แล้วทำตาม 4 ขั้นในหน้าต่างแรก: สิทธิ์ Microphone, สิทธิ์ Accessibility, ดาวน์โหลดโมเดลเสียง และเลือกปุ่ม
 
 **ถ้า macOS ไม่ยอมเปิด:** Apple ยังไม่ได้ตรวจ (notarize) Zabu จึงต้องอนุญาตเองหนึ่งครั้ง ลองเปิดหนึ่งครั้งก่อน แล้วไปที่ System Settings → Privacy & Security เลื่อนลงไปกด **Open Anyway** ([วิธีของ Apple](https://support.apple.com/en-au/102445)) ทำเฉพาะกับไฟล์ที่คุณเชื่อที่มา
 
@@ -94,14 +111,43 @@ swift run --build-system native -c release zabu-eval <โฟลเดอร์ w
 
 test ที่ใช้โมเดลและเสียงจริงจะข้ามเองถ้าไม่มีโฟลเดอร์ `local/`
 
+## ร่วมพัฒนา
+
+ยินดีรับทั้งการแจ้งปัญหา คำศัพท์ และโค้ด
+
+- **แจ้งปัญหาหรือเสนอไอเดีย:** เปิด [issue](https://github.com/naay99999/zabu/issues) บอกรุ่นของ Zabu, รุ่นของ macOS, รุ่นของ Mac, แอปที่กำลังพิมพ์อยู่ และขั้นตอนที่ทำให้เกิด issue เป็นสาธารณะ อย่าใส่ข้อความหรือเสียงที่เป็นความลับ
+- **เพิ่มคำศัพท์ dev:** แก้ [`dev-vocabulary.json`](Sources/ZabuCore/Resources/dev-vocabulary.json) โดยใส่คำที่ถูกใน `term` และคำที่ Zabu ฟังได้ใน `aliases` เลี่ยงคำที่ตรงกับคำไทยทั่วไป
+- **แก้โค้ด:** ถ้าเป็นเรื่องใหญ่ เปิด issue คุยกันก่อน
+
+ขั้นตอนส่งโค้ด
+
+1. Fork แล้วแตก branch จาก `main`
+2. แก้โค้ด พร้อมเพิ่ม test ของสิ่งที่เปลี่ยน
+3. รัน `swift test --build-system native` ให้ผ่าน
+4. ตั้งชื่อ commit ตาม [Conventional Commits](https://www.conventionalcommits.org/) เป็นภาษาอังกฤษ เช่น `fix: keep a dragged bar position`
+5. เปิด pull request บอกว่าเปลี่ยนอะไร เพราะอะไร และทดสอบอย่างไร
+
+สิ่งที่ต้องรักษาไว้
+
+- เสียงและข้อความไม่ออกจากเครื่อง และไม่มี telemetry
+- ข้อความในหน้าจอมีสองภาษาเสมอ: `L("ไทย", "English")`
+- ถ้าแก้ prompt ของปุ่ม AI ให้วัดด้วย[ชุดทดสอบ](Tests/RewriteCases/README.md)แล้วแนบผล
+- ถ้าเปลี่ยน package ให้รัน `scripts/third-party-licenses.sh`
+- แก้ `README.md` และ `README.en.md` ให้ตรงกัน
+
+โค้ดที่ส่งเข้ามาจะเผยแพร่ภายใต้ [MIT](LICENSE) เหมือนส่วนอื่นของโครงการ
+
 ## สัญญาอนุญาต
 
-โค้ดใช้ [MIT](LICENSE) ซอฟต์แวร์ของคนอื่นที่อยู่ในแอปอยู่ใน [THIRD-PARTY.txt](Licenses/THIRD-PARTY.txt)
+โค้ดของ Zabu ใช้ [MIT](LICENSE) ใช้ แก้ และแจกต่อได้ รวมถึงในงานเชิงพาณิชย์ โดยต้องคงข้อความลิขสิทธิ์ไว้ **แต่โมเดลและไฟล์ที่ได้จากโมเดลมีสัญญาของตัวเอง:**
 
-โมเดลที่แอปดาวน์โหลดคือ [VISAI OpenSpeech](https://huggingface.co/VISAI-AI/visai-openspeech-offline-flash-preview) โดย VISAI AI [แปลงเป็น Core ML](https://huggingface.co/tawankri/visai-openspeech-flash-coreml) โดย tawankri ใช้ [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) เช่นเดียวกับไฟล์ `visai-mel-stats.json` ที่ดึงค่าจากโมเดลนั้น
+| ส่วน | ที่มา | สัญญา |
+|---|---|---|
+| โมเดลเสียง (ดาวน์โหลด) | [VISAI OpenSpeech](https://huggingface.co/VISAI-AI/visai-openspeech-offline-flash-preview) โดย VISAI AI [แปลงเป็น Core ML](https://huggingface.co/tawankri/visai-openspeech-flash-coreml) โดย tawankri | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| `visai-mel-stats.json` (ในแอป) | ค่าที่ดึงจาก VISAI OpenSpeech | CC BY-SA 4.0 |
+| โมเดลฟังศัพท์ `typhoon-edge` (ในแอป) | [Typhoon ASR Edge](https://huggingface.co/typhoon-ai/typhoon-asr-edge) โดย SCB 10X โครงการนี้แปลงเฉพาะ encoder กับ CTC เป็น Core ML แบบ 8 บิต ([วิธีแปลง](scripts/edge/convert.py)) | CC BY-SA 4.0 |
+| โมเดลเรียบเรียง (ดาวน์โหลด) | [Typhoon 2.5 4B](https://huggingface.co/tawankri/typhoon2.5-qwen3-4b-mlx-4Bit) โดย SCB 10X แปลงเป็น MLX โดย tawankri | Apache 2.0 |
+| โมเดลแปล (ดาวน์โหลด) | [ChindaMT 4B](https://huggingface.co/veha/ChindaMT-4B-MLX-4bit) โดย iApp AI Research แปลงเป็น MLX โดย veha | Apache 2.0 |
+| วิธีค้นหาคำใน `WordSearch.swift` และ `ThaiSpelling.swift` | ดัดแปลงจาก[โค้ดของ Warit Sirichotedumrong](https://github.com/warit-s/typhoon-asr-edge) | [Apache 2.0](Licenses/Apache-2.0.txt) |
 
-โมเดลเรียบเรียงข้อความคือ [Typhoon 2.5 4B](https://huggingface.co/tawankri/typhoon2.5-qwen3-4b-mlx-4Bit) โดย SCB 10X แปลงเป็น MLX โดย tawankri ใช้ Apache 2.0 รันด้วย [MLX](https://github.com/ml-explore/mlx) และ [mlx-swift-lm](https://github.com/ml-explore/mlx-swift-lm) (MIT) กับ [swift-transformers](https://github.com/huggingface/swift-transformers) (Apache 2.0)
-
-โมเดลแปลคือ [ChindaMT 4B](https://huggingface.co/veha/ChindaMT-4B-MLX-4bit) โดย iApp AI Research แปลงเป็น MLX โดย veha ใช้ Apache 2.0
-
-โมเดลที่ใช้ตั้งใจฟังศัพท์คือ [Typhoon ASR Edge](https://huggingface.co/typhoon-ai/typhoon-asr-edge) โดย SCB 10X โครงการนี้แปลงเฉพาะส่วน encoder กับ CTC เป็น Core ML แบบ 8 บิต ([วิธีแปลง](scripts/edge/convert.py)) ไฟล์ที่แปลงแล้วใน `Sources/ZabuSpeech/Resources` ใช้ CC BY-SA 4.0 ไม่ใช่ MIT ส่วนวิธีค้นหาคำใน `WordSearch.swift` และ `ThaiSpelling.swift` ดัดแปลงจาก[โค้ดของ Warit Sirichotedumrong](https://github.com/warit-s/typhoon-asr-edge) ใช้ [Apache 2.0](Licenses/Apache-2.0.txt)
+ปุ่ม AI รันด้วย [MLX](https://github.com/ml-explore/mlx) และ [mlx-swift-lm](https://github.com/ml-explore/mlx-swift-lm) (MIT) กับ [swift-transformers](https://github.com/huggingface/swift-transformers) (Apache 2.0) รายชื่อและสัญญาของซอฟต์แวร์ทั้งหมดในแอปอยู่ใน [THIRD-PARTY.txt](Licenses/THIRD-PARTY.txt)

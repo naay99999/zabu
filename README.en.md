@@ -6,7 +6,7 @@
 
 Speak Thai mixed with English and get text at the cursor of any app on your Mac. Everything runs on the Mac. Free and open source.
 
-> Status: experimental 0.1.0, not released yet ([what is in it](CHANGELOG.md))
+> Status: experimental 0.1.0 ([what is in it](CHANGELOG.md))
 
 ## Using it
 
@@ -36,8 +36,25 @@ Press **⌥F5** instead of F5, and Zabu rewrites what you said before pasting it
 
 You need a Mac with Apple silicon and macOS 15 or later. The speech model takes 0.4 GB (the download needs about 3 GB free), the model of the AI key another 2.3 GB, and the translation model another 2.7 GB.
 
-1. Open `Zabu-<version>.dmg` and drag Zabu to Applications. If there is no file on the Releases page yet, build it as described below
-2. Open Zabu and follow the 4 steps in the first window
+### With Homebrew (recommended)
+
+```bash
+brew install --cask naay99999/tap/zabu
+```
+
+| To | Run |
+|---|---|
+| Update | `brew update && brew upgrade --cask naay99999/tap/zabu` |
+| Remove the app and keep your data | `brew uninstall --cask naay99999/tap/zabu` |
+| Remove the app, the history, the settings and the models | `brew uninstall --zap --cask naay99999/tap/zabu` |
+
+### With the `.dmg`
+
+Download `Zabu-<version>.dmg` from the [Releases](https://github.com/naay99999/zabu/releases) page and drag Zabu to Applications.
+
+### The first start
+
+Open Zabu and follow the 4 steps in the first window: the Microphone permission, the Accessibility permission, the speech model and the key.
 
 **If macOS does not open it:** Apple has not checked (notarized) Zabu, so you have to allow it once. Try to open it, then go to System Settings → Privacy & Security, scroll down and click **Open Anyway** ([Apple's guide](https://support.apple.com/en-au/102445)). Only do this with a file whose source you trust.
 
@@ -94,14 +111,43 @@ swift run --build-system native -c release zabu-eval <folder of 16 kHz mono wav 
 
 Tests that need the real models and recordings skip themselves without a `local/` folder.
 
+## Contributing
+
+Bug reports, words and code are all welcome.
+
+- **Report a problem or suggest something:** open an [issue](https://github.com/naay99999/zabu/issues) with the version of Zabu, the version of macOS, your Mac, the app you were typing in and the steps that cause it. Issues are public, so leave out private texts and recordings
+- **Add developer terms:** edit [`dev-vocabulary.json`](Sources/ZabuCore/Resources/dev-vocabulary.json). The right spelling goes in `term`, and what Zabu hears instead in `aliases`. Avoid aliases that are everyday Thai words
+- **Change the code:** for something big, open an issue first
+
+How to send code
+
+1. Fork the repo and make a branch from `main`
+2. Make the change, with tests for it
+3. Make sure `swift test --build-system native` passes
+4. Write commit messages in English as [Conventional Commits](https://www.conventionalcommits.org/), such as `fix: keep a dragged bar position`
+5. Open a pull request that says what changes, why, and how you tested it
+
+What has to stay true
+
+- Sound and texts never leave the Mac, and there is no telemetry
+- Every text on screen is in both languages: `L("ไทย", "English")`
+- A change to a prompt of the AI key comes with results from the [test](Tests/RewriteCases/README.md)
+- After changing a package, run `scripts/third-party-licenses.sh`
+- `README.md` and `README.en.md` say the same
+
+What you contribute is published under [MIT](LICENSE), like the rest of the project.
+
 ## Licences
 
-The code is under [MIT](LICENSE). Software by others inside the app is listed in [THIRD-PARTY.txt](Licenses/THIRD-PARTY.txt).
+Zabu's code is under [MIT](LICENSE). You may use, change and share it, also commercially, as long as you keep the copyright notice. **The models and the files made from them have their own licences:**
 
-The app downloads the model [VISAI OpenSpeech](https://huggingface.co/VISAI-AI/visai-openspeech-offline-flash-preview) by VISAI AI, [converted to Core ML](https://huggingface.co/tawankri/visai-openspeech-flash-coreml) by tawankri, under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The same licence covers `visai-mel-stats.json`, whose values come from that model.
+| Part | From | Licence |
+|---|---|---|
+| Speech model (downloaded) | [VISAI OpenSpeech](https://huggingface.co/VISAI-AI/visai-openspeech-offline-flash-preview) by VISAI AI, [converted to Core ML](https://huggingface.co/tawankri/visai-openspeech-flash-coreml) by tawankri | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| `visai-mel-stats.json` (in the app) | Values from VISAI OpenSpeech | CC BY-SA 4.0 |
+| Word-listening model `typhoon-edge` (in the app) | [Typhoon ASR Edge](https://huggingface.co/typhoon-ai/typhoon-asr-edge) by SCB 10X. This project converted only its encoder and CTC part to 8-bit Core ML ([how](scripts/edge/convert.py)) | CC BY-SA 4.0 |
+| Rewriting model (downloaded) | [Typhoon 2.5 4B](https://huggingface.co/tawankri/typhoon2.5-qwen3-4b-mlx-4Bit) by SCB 10X, converted to MLX by tawankri | Apache 2.0 |
+| Translation model (downloaded) | [ChindaMT 4B](https://huggingface.co/veha/ChindaMT-4B-MLX-4bit) by iApp AI Research, converted to MLX by veha | Apache 2.0 |
+| Word search in `WordSearch.swift` and `ThaiSpelling.swift` | Adapted from [code by Warit Sirichotedumrong](https://github.com/warit-s/typhoon-asr-edge) | [Apache 2.0](Licenses/Apache-2.0.txt) |
 
-The rewriting model is [Typhoon 2.5 4B](https://huggingface.co/tawankri/typhoon2.5-qwen3-4b-mlx-4Bit) by SCB 10X, converted to MLX by tawankri, under Apache 2.0. It runs on [MLX](https://github.com/ml-explore/mlx) and [mlx-swift-lm](https://github.com/ml-explore/mlx-swift-lm) (MIT) with [swift-transformers](https://github.com/huggingface/swift-transformers) (Apache 2.0).
-
-The translation model is [ChindaMT 4B](https://huggingface.co/veha/ChindaMT-4B-MLX-4bit) by iApp AI Research, converted to MLX by veha, under Apache 2.0.
-
-The model that listens for words is [Typhoon ASR Edge](https://huggingface.co/typhoon-ai/typhoon-asr-edge) by SCB 10X. This project converted only its encoder and CTC part to 8-bit Core ML ([how](scripts/edge/convert.py)). The converted files in `Sources/ZabuSpeech/Resources` are under CC BY-SA 4.0, not MIT. The word search in `WordSearch.swift` and `ThaiSpelling.swift` is adapted from [code by Warit Sirichotedumrong](https://github.com/warit-s/typhoon-asr-edge) under [Apache 2.0](Licenses/Apache-2.0.txt).
+The AI key runs on [MLX](https://github.com/ml-explore/mlx) and [mlx-swift-lm](https://github.com/ml-explore/mlx-swift-lm) (MIT) with [swift-transformers](https://github.com/huggingface/swift-transformers) (Apache 2.0). All software inside the app and its licences are listed in [THIRD-PARTY.txt](Licenses/THIRD-PARTY.txt).
