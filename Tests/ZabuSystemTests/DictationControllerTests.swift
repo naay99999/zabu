@@ -107,7 +107,7 @@ private actor FakeRewriter: TextRewriter {
             engine: engine ?? self.engine, recorder: recorder, inserter: inserter,
             settings: { [world] in world.settings }, frontmostPID: { [world] in world.pid }, now: { [world] in world.time },
             liveInterval: .milliseconds(5), rewriter: rewriter, rewriterStatus: { [world] in world.rewriterStatus },
-            rewriteLimit: { _ in rewriteLimit }, slowAfter: slowAfter)
+            rewriteLimit: { _, _ in rewriteLimit }, slowAfter: slowAfter)
         controller.onEntry = { [world] in world.entries.append($0) }
         controller.onRewriterMissing = { [world] in world.missing += 1 }
         await controller.load()

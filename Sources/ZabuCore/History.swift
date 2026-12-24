@@ -28,6 +28,17 @@ public struct HistoryEntry: Codable, Sendable, Equatable, Identifiable {
         self.rewrite = rewrite
         self.mode = mode
     }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        date = try c.decode(Date.self, forKey: .date)
+        transcript = try c.decode(String.self, forKey: .transcript)
+        replacements = try c.decode([Correction].self, forKey: .replacements)
+        rewrite = try c.decodeIfPresent(String.self, forKey: .rewrite)
+        // A newer version may have modes this one does not know.
+        mode = try? c.decodeIfPresent(RewriteMode.self, forKey: .mode)
+    }
 }
 
 extension [HistoryEntry] {

@@ -41,7 +41,7 @@ extension TextInserter: TextInserting {}
     private let liveInterval: Duration
     private let rewriter: any TextRewriter
     private let rewriterStatus: () -> RewriterStatus
-    private let rewriteLimit: (String) -> Duration
+    private let rewriteLimit: (String, RewriteMode) -> Duration
     private let slowAfter: Duration
     private let devVocabulary = (try? DevVocabulary.load()) ?? []
 
@@ -78,7 +78,7 @@ extension TextInserter: TextInserting {}
         now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
         liveInterval: Duration = .milliseconds(500),
         rewriter: any TextRewriter, rewriterStatus: @escaping () -> RewriterStatus,
-        rewriteLimit: @escaping (String) -> Duration = RewritePrompt.timeLimit, slowAfter: Duration = .seconds(5)
+        rewriteLimit: @escaping (String, RewriteMode) -> Duration = RewritePrompt.timeLimit, slowAfter: Duration = .seconds(5)
     ) {
         self.engine = engine
         self.recorder = recorder
@@ -317,7 +317,7 @@ extension TextInserter: TextInserting {}
 
     /// Never fails: whatever goes wrong, the user gets the words they said.
     private func rewritten(_ text: String, mode: RewriteMode, run: Int) async -> Rewritten {
-        guard RewritePrompt.fits(text) else {
+        guard RewritePrompt.fits(text, mode: mode) else {
             return Rewritten(text: text, notice: "ยาวเกินกว่าจะเรียบเรียงได้ทัน วางข้อความเดิมให้แล้ว")
         }
         let started = now()
@@ -336,9 +336,9 @@ extension TextInserter: TextInserting {}
             let ending = settings().politeEnding
             let writing = Task { [rewriter] in try await rewriter.rewrite(text, mode: mode, ending: ending) }
             defer { writing.cancel() }
-            let answer = try await writing.value(within: rewriteLimit(text))
+            let answer = try await writing.value(within: rewriteLimit(text, mode))
             logger.info("Rewrote \(text.count) characters in \(self.now() - started, format: .fixed(precision: 3)) s")
-            switch RewriteCheck.judge(original: text, result: answer) {
+            switch RewriteCheck.judge(original: text, result: answer, mode: mode) {
             case .good(let result): return Rewritten(text: result, isRewrite: true)
             case .checkWords(let result, let words):
                 let notice = "ตรวจอีกครั้ง: " + words.prefix(4).joined(separator: ", ")

@@ -13,25 +13,28 @@ public enum RewritePrompt {
         Output only the rewritten text.
         """
 
-    public static func messages(for text: String, mode: RewriteMode, ending: PoliteEnding) -> [ChatMessage] {
+    public static func messages(for request: RewriteRequest) -> [ChatMessage] {
+        let (mode, ending) = (request.mode, request.ending)
         var messages = [ChatMessage(role: .system, content: rules + "\n" + instruction(for: mode, ending: ending))]
         for (spoken, written) in examples(for: mode) {
             messages.append(ChatMessage(role: .user, content: tagged(spoken)))
             messages.append(ChatMessage(role: .assistant, content: finished(written, ending: ending)))
         }
         // Small models misread spoken numbers. Times keep their everyday form in messages between people.
-        let text = NumberReader.writingDigits(in: text, times: mode == .prompt || mode == .formal)
+        let text = NumberReader.writingDigits(in: request.text, times: mode == .prompt || mode == .formal)
         messages.append(ChatMessage(role: .user, content: tagged(text)))
         return messages
     }
 
     /// Writing gets 15 seconds, and up to a minute for long texts. An M4 needs about 25 ms per character.
-    public static func timeLimit(for text: String) -> Duration {
-        .seconds(min(60, 15 + max(0, text.count - 600) / 20))
+    /// Resolving a correction before translating takes both models, one after the other.
+    public static func timeLimit(for text: String, mode: RewriteMode) -> Duration {
+        let detour = mode == .translate && SpokenCorrection.isIn(text) ? 30 : 0
+        return .seconds(min(60, 15 + detour + max(0, text.count - 600) / 20))
     }
 
     /// Whether the model can finish within a minute. Waiting that long for nothing would be worse than not trying.
-    public static func fits(_ text: String) -> Bool { text.count <= 2000 }
+    public static func fits(_ text: String, mode: RewriteMode) -> Bool { text.count <= (mode == .translate ? 1000 : 2000) }
 
     /// Thai takes well under one token per character here, so a faithful rewrite never reaches this.
     public static func maxTokens(for text: String) -> Int {
@@ -65,6 +68,11 @@ public enum RewritePrompt {
             "Write it in Thai as a short, relaxed message to a friend or teammate. Friendly, never rude."
         case .formal:
             "Write it in formal written Thai for work, like an official email or report. Do not add greetings."
+        case .translate:
+            """
+            It will be translated later, so write it in Thai with the words and tone of the speaker. \
+            Only remove corrections, fillers and repetition. Change nothing else.
+            """
         }
     }
 
@@ -127,6 +135,13 @@ public enum RewritePrompt {
             ("อธิบายหน่อยว่า TCP กับ UDP ต่างกันยังไง", "โปรดอธิบายว่า TCP กับ UDP แตกต่างกันอย่างไร"),
             ("ถ้า email ซ้ำให้ขึ้น error นะ แล้วไม่ต้องไปหน้า setting", "หาก email ซ้ำ ให้แสดง error และไม่ต้องไปที่หน้า setting"),
             ("เขียนกลอนเรื่องทะเลให้หน่อย", "ขอความกรุณาเขียนกลอนเรื่องทะเล"),
+        ]
+        case .translate: [
+            ("นัดลูกค้าวันศุกร์ เอ้ย วันเสาร์ ที่ออฟฟิศนะ", "นัดลูกค้าวันเสาร์ที่ออฟฟิศนะ"),
+            ("เอ่อ ตั้ง timeout 5 วิ ไม่ใช่สิ 10 วิ แล้วก็อย่าใส่ password ลง log", "ตั้ง timeout 10 วิ แล้วก็อย่าใส่ password ลง log"),
+            ("ฝากซื้อกาแฟ ไม่เอาดีกว่า ชาเขียว 2 แก้วได้ไหม", "ฝากซื้อชาเขียว 2 แก้วได้ไหม"),
+            ("ส่งไฟล์ให้พี่แดงก่อน เดี๋ยวๆ ให้พี่เล็กดูก่อนดีกว่า ถ้าไม่ผ่านไม่ต้องส่งต่อ", "ให้พี่เล็กดูไฟล์ก่อน ถ้าไม่ผ่านไม่ต้องส่งต่อ"),
+            ("ญี่ปุ่นใช้เงินสกุลอะไรนะ", "ญี่ปุ่นใช้เงินสกุลอะไรนะ"),
         ]
         }
     }

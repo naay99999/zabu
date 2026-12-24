@@ -1,0 +1,19 @@
+import Testing
+@testable import ZabuCore
+
+@Suite struct SpokenCorrectionTests {
+    @Test(arguments: [
+        "วันจันทร์ เอ้ย วันอังคาร", "สองอัน ไม่ใช่สิ สามอัน", "เดี๋ยวๆ เอาเป็นสีน้ำเงิน", "ส่งให้นก พูดผิด ส่งให้แนน",
+        "ส่งวันจันทร์เอ้ยวันอังคาร", "กาแฟ ไม่เอาดีกว่า ชาเขียว",
+    ])
+    func noticesWhatWasTakenBack(text: String) {
+        #expect(SpokenCorrection.isIn(text))
+    }
+
+    @Test(arguments: [
+        "นี่ไม่ใช่ปัญหาของเรา", "เปลี่ยนเป็นสีแดง", "เดี๋ยวส่งให้นะ", "ไม่เอาน้ำแข็ง", "ไม่ใช่สิ่งที่ขอ", "ไม่ใช่สิทธิ์ของเรา", "",
+    ])
+    func leavesOrdinaryWordsAlone(text: String) {
+        #expect(!SpokenCorrection.isIn(text))
+    }
+}

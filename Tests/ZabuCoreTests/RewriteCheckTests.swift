@@ -2,8 +2,8 @@ import Testing
 @testable import ZabuCore
 
 @Suite struct RewriteCheckTests {
-    private func judge(_ original: String, _ result: String) -> RewriteCheck.Verdict {
-        RewriteCheck.judge(original: original, result: result)
+    private func judge(_ original: String, _ result: String, _ mode: RewriteMode = .prompt) -> RewriteCheck.Verdict {
+        RewriteCheck.judge(original: original, result: result, mode: mode)
     }
 
     @Test(arguments: [
@@ -40,5 +40,26 @@ import Testing
         #expect(judge("แก้ bug แล้ว test", "1. แก้ bug  \n2. test") == .good("1. แก้ bug\n2. test"))
         #expect(judge("ใช้ React", "ใช้ Reactครับ") == .good("ใช้ React ครับ"))
         #expect(judge("ใช้ React", "ใช้ Reactนะคะ") == .good("ใช้ React นะคะ"))
+    }
+
+    @Test(arguments: [
+        ("merge แล้ว retry query นี้", "Merging, then retries of these queries"),
+        ("แก้หน้าแรก", "Fix the home page"),
+        ("นัดบ่ายสาม", "Meeting at 3 PM"),
+        ("ไปกัน", String(repeating: "a", count: 52)),
+    ])
+    func acceptsFaithfulTranslations(original: String, result: String) {
+        #expect(judge(original, result, .translate) == .good(result))
+    }
+
+    @Test func pointsOutWhatATranslationChanged() {
+        #expect(judge("แก้หน้า login", "Fix the page", .translate) == .checkWords("Fix the page", ["login"]))
+        #expect(judge("เกิน 180 วัน", "Over 80 days", .translate) == .checkWords("Over 80 days", ["80"]))
+        #expect(judge("ถามพี่ต้นก่อน", "Ask พี่ต้น first please", .translate) == .checkWords("Ask พี่ต้น first please", ["พี่ต้น"]))
+    }
+
+    @Test func refusesWhatIsNotATranslation() {
+        #expect(judge("ไปตลาดกัน", "Let's go ไปตลาดกันเถอะ", .translate) == .unusable)
+        #expect(judge("ไปกัน", String(repeating: "a", count: 53), .translate) == .unusable)
     }
 }

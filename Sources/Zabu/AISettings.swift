@@ -69,6 +69,7 @@ private extension RewriteMode {
             }
         case .casual: "ส่งงานวันอังคารนะ"
         case .formal: "โปรดส่งงานภายในวันอังคาร"
+        case .translate: "Please send the work on Tuesday."
         }
     }
 }

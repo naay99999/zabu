@@ -37,12 +37,12 @@ func evaluateRewriting(casesFile: String, model: String, split: String, modes: [
             if test.text.count <= 100 || split == "long" { times.append(time / .seconds(1)) }
             var notes = test.problems(in: result)
             if !notes.isEmpty { flagged += 1 }
-            switch RewriteCheck.judge(original: test.text, result: result) {
+            switch RewriteCheck.judge(original: test.text, result: result, mode: mode) {
             case .good: break
             case .checkWords(_, let words): noticed += 1; notes.append("notice: \(words.joined(separator: " "))")
             case .unusable: unusable += 1; notes.append("UNUSABLE")
             }
-            if time > RewritePrompt.timeLimit(for: test.text) { notes.append("TOO SLOW") }
+            if time > RewritePrompt.timeLimit(for: test.text, mode: mode) { notes.append("TOO SLOW") }
             print("\(test.id) \(String(format: "%.2f", time / .seconds(1)))s\n  < \(test.text)\n  > \(result.replacing("\n", with: " ⏎ "))"
                 + (notes.isEmpty ? "" : "\n  ! \(notes.joined(separator: "; "))"))
         }

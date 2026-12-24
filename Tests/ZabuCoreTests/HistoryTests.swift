@@ -134,4 +134,12 @@ import Testing
         #expect(entries.matching(" login ").map(\.transcript) == ["แก้ Login"])
         #expect(entries.matching("  ").count == 3)
     }
+
+    @Test func aModeFromANewerVersionCostsNothingButTheMode() throws {
+        let entries = [HistoryEntry(transcript: "ก", rewrite: "ข", mode: .formal), HistoryEntry(transcript: "ค")]
+        let json = String(decoding: try JSONEncoder().encode(entries), as: UTF8.self).replacing("formal", with: "future")
+        let decoded = try JSONDecoder().decode([HistoryEntry].self, from: Data(json.utf8))
+        #expect(decoded.map(\.text) == ["ข", "ค"])
+        #expect(decoded[0].mode == nil)
+    }
 }
