@@ -95,7 +95,7 @@ private struct HistoryRow: View {
                 Button("คัดลอก", systemImage: "doc.on.doc") { copy(entry.text) }.help("คัดลอก")
                 if entry.corrections.contains(.result) {
                     Menu("แก้แล้วสอนซาบู", systemImage: "pencil") { corrections }
-                        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help("แก้แล้วสอนซาบู")
+                        .menuStyle(.button).menuIndicator(.hidden).fixedSize().help("แก้แล้วสอนซาบู")
                 } else {
                     Button("แก้แล้วสอนซาบู", systemImage: "pencil", action: teach).help("แก้แล้วสอนซาบู")
                 }

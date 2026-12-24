@@ -51,8 +51,8 @@ These held cases have now been seen. A changed prompt needs new ones.
 
 # Translation test set
 
-`translate.json`: 24 `tune`, 36 `held` and 3 `long` cases, all made up for this project. They were written before the first
-measurement. The prompts were changed with `tune` and with the corrections of `cases.json`, which had been seen before.
+`translate.json`: 24 `tune`, 36 `seen`, 36 `held` and 3 `long` cases, all made up for this project. `seen` was the held set of
+round 1 and `held` that of round 2, written after round 1 had failed. The prompts were changed with `tune` and with the corrections of `cases.json`, which had been seen before.
 
 Run: `zabu-eval --rewrite Tests/RewriteCases/translate.json --model <Typhoon folder> --translator <ChindaMT folder> --mode translate --split tune`
 
@@ -71,3 +71,40 @@ English, a polite "please" and a changed capital letter are style.
 
 At most 3 wrong of the 36 held cases, no answers, and a median of at most 2 seconds for texts of up to 100 characters with the
 model loaded. A text in which the speaker takes something back goes through Typhoon first. Its time is reported separately.
+
+## Results
+
+ChindaMT 4B (4-bit) on an M4, 2026-12-24. The prompts were frozen before each round. Each set was measured once and judged by a
+reviewer who had not worked on the prompts.
+
+| round | wrong of 36 | doubtful | answered | median | slowest | corrected texts, through both models |
+|---|---|---|---|---|---|---|
+| 1 | 5 | 2 | 1 | 1.12 s | 1.88 s | 6, median 11.5 s |
+| 2 | 6 | 2 | 0 | 1.15 s | 1.71 s | 6, median 9.2 s |
+
+**Neither round passes, so translating is marked "ทดลอง".** Between the rounds, clock times were given to the model in digits.
+
+Wrong in round 1: a name read as a word (ฝน → Rain), 5:45 PM for 23:45, "every Wednesday except Wednesday", a missing
+3:30, and รับทราบ answered instead of translated. Wrong in round 2: a colour that was taken back, ทุ่มครึ่ง as 6:30 PM, a lunch
+break as opening hours, เมื่อวานซืน as yesterday, กะดึก as overtime, and every five seconds as every second.
+
+After round 2, ทุ่มครึ่ง was fixed in `NumberReader.swift`. The numbers above are from before that fix, and the shipped version has
+not been measured on new cases. Both sets have now been seen. A changed prompt needs new ones.
+
+# Learning from corrections
+
+`examples.json`: 15 made-up corrections, 3 per mode, about other subjects than the test sentences. The `tune` cases were run with
+and without them (`--examples`) and the differing results read by the author, not by an independent reviewer.
+
+| mode | wrong without | wrong with |
+|---|---|---|
+| prompt | 0 of 36 | 0 |
+| polite | 1 of 36 | 0 |
+| casual | 0 of 36 | 0 |
+| formal | 1 of 36 | 1, another one |
+| translate | 0 of 24 | at least 5, parts were dropped |
+
+Nothing from an example turned up in another text. So the four Thai modes use corrections and translating does not. The
+corrections come before the built-in examples: placed after them, `prompt` and `formal` each got one more wrong. For translating
+only that first order was measured. Median times rose by 0.3 to 0.8 s except in `formal`; single texts took up to 12 s, on a machine that was also
+building.

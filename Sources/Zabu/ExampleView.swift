@@ -32,11 +32,8 @@ struct ExampleView: View {
             Text("แก้ให้เป็นแบบที่อยากได้")
             VStack(alignment: .leading, spacing: 4) {
                 Text("ที่พูด").font(.caption).foregroundStyle(.secondary)
-                ViewThatFits(in: .vertical) {
-                    spoken
-                    ScrollView { spoken }
-                }
-                .frame(maxHeight: 90)
+                // Longer texts cannot be examples, so what is cut off is not needed.
+                Text(entry.transcript).textSelection(.enabled).lineLimit(8).fixedSize(horizontal: false, vertical: true)
             }
             TextEditor(text: $edited).font(.body).frame(height: 130).border(.separator)
             Text(problem ?? "ซาบูจะใช้เป็นตัวอย่างของโหมด\(mode.name)ครั้งต่อไป").font(.caption).foregroundStyle(.secondary)
@@ -59,9 +56,5 @@ struct ExampleView: View {
         }
         .padding(20)
         .frame(width: 480)
-    }
-
-    private var spoken: some View {
-        Text(entry.transcript).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
     }
 }
