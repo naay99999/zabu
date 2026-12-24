@@ -5,7 +5,7 @@ extension [RewriteExample] {
     public static let limit = 3
     /// Of either text. The model reads every example again after it was loaded.
     public static let maxLength = 500
-    /// Of all texts that are used together. An M4 reads this much in about 6 seconds.
+    /// Of all texts that are used together. A busy M4 needs up to 13 seconds for a short text after reading this much.
     static let maxTotal = 1000
 
     public mutating func remember(_ example: RewriteExample) {

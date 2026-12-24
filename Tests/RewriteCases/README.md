@@ -108,3 +108,6 @@ Nothing from an example turned up in another text. So the four Thai modes use co
 corrections come before the built-in examples: placed after them, `prompt` and `formal` each got one more wrong. For translating
 only that first order was measured. Median times rose by 0.3 to 0.8 s except in `formal`; single texts took up to 12 s, on a machine that was also
 building.
+
+Long examples: three of 480 characters a side made the first text after loading take 19 to 24 s, over the limit of 15 s. The app now
+uses at most 1,000 characters of examples, newest first, and waits 20 s. The same three then took 12 to 13 s on a busy machine.

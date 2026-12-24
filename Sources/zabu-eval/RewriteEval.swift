@@ -36,6 +36,11 @@ func evaluateRewriting(casesFile: String, model: String, translator: String?, ex
         var times: [Double] = [], detours: [Double] = [], flagged = 0, unusable = 0, noticed = 0
         // The first text also reads the examples, which later ones reuse.
         _ = try await rewriter.rewrite(RewriteRequest(text: "ทดสอบ", mode: mode, ending: .khrap))
+        let all = examples.filter { $0.mode == mode }.map {
+            RewriteExample(mode: mode, ending: .khrap, spoken: $0.spoken, written: $0.written)
+        }
+        // As in the app, except for a mode that does not learn, to see what that would do.
+        let corrected = mode.learnsFromExamples ? all.fitting(mode, ending: .khrap) : all
         for test in cases {
             var result = ""
             // As in the app. The other modes were measured without it.
@@ -45,9 +50,7 @@ func evaluateRewriting(casesFile: String, model: String, translator: String?, ex
             let time = try await clock.measure {
                 do { result = try await rewriter.rewrite(RewriteRequest(
                     text: spoken, mode: mode, ending: .khrap,
-                    examples: examples.filter { $0.mode == mode }.map {
-                        RewriteExample(mode: mode, ending: .khrap, spoken: $0.spoken, written: $0.written)
-                    })).text } catch RewriteError.tooLong {}
+                    examples: corrected)).text } catch RewriteError.tooLong {}
             }
             if mode == .translate, SpokenCorrection.isIn(spoken) { detours.append(time / .seconds(1)) }
             else if test.text.count <= 100 || split == "long" { times.append(time / .seconds(1)) }
