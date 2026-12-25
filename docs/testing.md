@@ -1,4 +1,4 @@
-# ติดตั้งและทดสอบ Zabu 0.1.0
+# ติดตั้งและทดสอบ Zabu 0.2.0
 
 ทำเรียงจากบนลงล่าง ข้อที่มี ★ สำคัญที่สุด ถ้าไม่ผ่านให้หยุดแล้วแจ้งก่อน
 
@@ -17,7 +17,7 @@
 3. เปิดไฟล์ติดตั้ง แล้วลาก **Zabu** ไปใส่ **Applications**
 
    ```bash
-   open ~/workspace/naay/zabu/build/Zabu-0.1.0.dmg
+   open ~/workspace/naay/zabu/build/Zabu-0.2.0.dmg
    ```
 
 4. เปิด Zabu จากโฟลเดอร์ Applications (ไม่ใช่จากในหน้าต่าง `.dmg`) แล้ว eject แผ่น Zabu ได้

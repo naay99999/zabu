@@ -5,7 +5,7 @@
 # `scripts/make-dmg.sh` prints the sha256.
 # The official casks only accept apps that Apple has notarized.
 cask "zabu" do
-  version "0.1.0"
+  version "0.2.0"
   sha256 "0000000000000000000000000000000000000000000000000000000000000000"
 
   url "https://github.com/naay99999/zabu/releases/download/v#{version}/Zabu-#{version}.dmg"

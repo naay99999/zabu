@@ -8,7 +8,7 @@ Speak Thai mixed with English and get text at the cursor of any app on your Mac.
 
 <p align="center"><img src="docs/images/bar.png" width="460" alt="The bar of Zabu with Thai and English text while you talk"></p>
 
-> Status: experimental 0.1.0 ([what is in it](CHANGELOG.md))
+> Status: experimental 0.2.0 ([what is in it](CHANGELOG.md))
 
 ## Using it
 

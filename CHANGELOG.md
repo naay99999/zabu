@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (pre-release, 2026-12-25)
 
 - **First steps:** the setup asks you to press the key once, so a keyboard that does not send it is noticed right away. You then say an everyday sentence and answer a pretend chat before anything else, and the last page sums up how to use Zabu. The AI model is no longer offered during the setup, where it could hold up the speech model.
 - **Setup:** one step is open at a time, and you can go on while the speech files download. The last page offers to open Zabu at login. "How to use Zabu" in the menu shows the first steps again.
