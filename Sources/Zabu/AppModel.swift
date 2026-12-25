@@ -117,7 +117,7 @@ import ZabuSystem
         character = CharacterPanel(stage: CharacterStage { [controller] in controller.level() })
 
         recorder.onInterrupted = { [controller] in controller.interrupted($0) }
-        hotkeys.onPress = { [controller] in controller.press($0, at: $1) }
+        hotkeys.onPress = { [weak self] in self?.press($0, at: $1) }
         hotkeys.onRelease = { [controller] in controller.release($0, at: $1) }
         hotkeys.onEscape = { [controller] in controller.cancel() }
         hotkeys.onFnChord = { [controller] in controller.usedInShortcut() }
@@ -257,6 +257,12 @@ import ZabuSystem
 
     // MARK: Hotkey
 
+    func press(_ purpose: Purpose, at time: TimeInterval) {
+        // While somebody tries out the key it does not record. A recording that is going on can still be ended.
+        if purpose == .dictate, !controller.isActive, practice?.takesKeyTest() == true { return }
+        controller.press(purpose, at: time)
+    }
+
     /// Switches keys and keeps the previous one when the new one is not available.
     func choose(_ hotkey: Hotkey) {
         // Without the mic key as the talk key it would never arrive.
@@ -323,7 +329,7 @@ import ZabuSystem
     private static func describe(_ error: any Error) -> String {
         switch error {
         case KeyRemap.Failure.conflict: L("มีแอปอื่นเปลี่ยนการทำงานของปุ่มไมค์ไว้แล้ว เลือกปุ่มอื่นแทน", "Another app has changed the mic key. Choose a different key.")
-        case HotkeyError.accessibilityRequired: L("ปุ่ม Fn ต้องได้รับสิทธิ์ Accessibility ก่อน", "The Fn key needs the Accessibility permission first")
+        case HotkeyError.accessibilityRequired: L("ต้องให้ซาบูพิมพ์แทนคุณ (Accessibility) ก่อน จึงใช้ปุ่ม Fn ได้", "Let Zabu type for you (Accessibility) first to use the Fn key")
         case HotkeyError.unavailable: L("ปุ่มนี้ถูกแอปอื่นใช้อยู่ เลือกปุ่มอื่นแทน", "Another app uses this key. Choose a different one.")
         default: L("ตั้งปุ่มนี้ไม่ได้ เลือกปุ่มอื่นแทน", "This key cannot be used. Choose a different one.")
         }

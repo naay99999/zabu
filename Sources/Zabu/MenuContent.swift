@@ -18,8 +18,8 @@ struct MenuContent: View {
             }
         }
         if model.controller.loadFailed {
-            Button(L("ลองโหลดโมเดลอีกครั้ง", "Try loading the model again")) { Task { await model.loadSpeech() } }
-            Text(L("ถ้ายังไม่ได้ ให้ลบแล้วดาวน์โหลดใหม่ในหน้าตั้งค่า แท็บโมเดล", "If that does not help, delete it and download it again in Settings, Models"))
+            Button(L("ลองอีกครั้ง", "Try again")) { Task { await model.loadSpeech() } }
+            Text(L("ถ้ายังไม่ได้ ให้ลบชุดฟังเสียงแล้วดาวน์โหลดใหม่ในหน้าตั้งค่า แท็บดาวน์โหลด", "If that does not help, delete the speech files and download them again in Settings, Downloads"))
         }
         if model.settingsNotSaved { Text(SettingsProblem.text) }
         if model.examplesNotSaved { Text(L("บันทึกตัวอย่างไม่สำเร็จ ตรวจพื้นที่ว่างในเครื่อง", "Could not save the examples. Check the free space on this Mac.")) }
@@ -51,6 +51,7 @@ struct MenuContent: View {
         .pickerStyle(.menu)
         Button(L("ประวัติ…", "History…")) { windows.show(.history) }.keyboardShortcut("y")
         Button(L("ตั้งค่า…", "Settings…")) { windows.show(.settings) }.keyboardShortcut(",")
+        if model.isSetUp { Button(L("วิธีใช้ซาบู…", "How to use Zabu…")) { windows.show(.howTo) } }
         Button(L("เกี่ยวกับ Zabu", "About Zabu")) { windows.show(.about) }
         Button(L("ออกจาก Zabu", "Quit Zabu")) { NSApp.terminate(nil) }.keyboardShortcut("q")
     }

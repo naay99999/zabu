@@ -7,8 +7,8 @@ import Testing
     }
 
     @Test func idleShowsNothing() { #expect(on(.idle) == nil) }
-    @Test func holding() {
-        #expect(on(.listening(handsFree: false)) == Presentation(pose: .listening, message: "กำลังฟัง", showsLevel: true))
+    @Test func holdingSaysHowToFinish() {
+        #expect(on(.listening(handsFree: false)) == Presentation(pose: .listening, message: "ปล่อย F5 เมื่อพูดจบ", showsLevel: true))
     }
     @Test func handsFreeSaysHowToFinish() {
         #expect(on(.listening(handsFree: true)) == Presentation(pose: .listening, message: "แตะ F5 เมื่อพูดจบ", showsLevel: true))
@@ -25,7 +25,7 @@ import Testing
             Presentation.on(activity, keyName: "F5", showsCharacter: true, live: live)
         }
         #expect(shown(.listening(handsFree: false))?.live == live)
-        #expect(shown(.listening(handsFree: false))?.hint == nil)
+        #expect(shown(.listening(handsFree: false))?.hint == "ปล่อย F5 เมื่อพูดจบ")
         #expect(shown(.listening(handsFree: true))?.hint == "แตะ F5 เมื่อพูดจบ")
         #expect(shown(.transcribing)?.live == nil && shown(.notice("x"))?.live == nil)
         #expect(on(.listening(handsFree: true))?.live == nil && on(.listening(handsFree: true))?.hint == nil)

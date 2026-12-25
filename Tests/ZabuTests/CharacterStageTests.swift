@@ -87,7 +87,7 @@ import ZabuCore
         #expect(long.height <= CharacterView.size.height - 2 * CharacterView.margin)
     }
     @Test func wholeNoticeIsShown() {
-        for message in ["แตะ ⌃⌥⇧⌘Space เมื่อพูดจบ", "โหลดโมเดลไม่สำเร็จ เปิดเมนู Zabu เพื่อลองใหม่"] {
+        for message in ["แตะ ⌃⌥⇧⌘Space เมื่อพูดจบ", "ซาบูเตรียมตัวไม่สำเร็จ เปิดเมนู Zabu เพื่อลองใหม่"] {
             #expect(BarText.size(of: message, width: BarText.maxWidth).height <= 2 * BarText.size(of: "ก", width: 100).height)
         }
     }

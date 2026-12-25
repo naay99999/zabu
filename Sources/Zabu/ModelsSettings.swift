@@ -9,7 +9,7 @@ struct ModelsSettings: View {
         Form {
             Section {
                 ModelRow(
-                    name: "VISAI OpenSpeech", use: L("ถอดเสียงพูด จำเป็นสำหรับทุกอย่าง", "Turns speech into text. Needed for everything."), downloads: model.speech,
+                    name: L("ชุดฟังเสียงภาษาไทย", "Thai speech files"), use: L("เปลี่ยนเสียงพูดเป็นข้อความ จำเป็นสำหรับทุกอย่าง (VISAI OpenSpeech)", "Turns speech into text. Needed for everything. (VISAI OpenSpeech)"), downloads: model.speech,
                     retryLoading: model.controller.loadFailed ? { Task { await model.loadSpeech() } } : nil)
                 Picker(L("โหมด", "Mode"), selection: Binding(get: { model.settings.mode }, set: { mode in model.update { $0.mode = mode } })) {
                     Text(L("ละเอียด (แนะนำ)", "Accurate (recommended)")).tag(EngineMode.accurate)
@@ -18,15 +18,15 @@ struct ModelsSettings: View {
                 Text(L("โหมดละเอียดเขียนคำอังกฤษได้ถูกต้องกว่า โหมดเร็วตอบไวกว่าเล็กน้อย", "Accurate spells English words better. Fast is slightly quicker.")).font(.caption).foregroundStyle(.secondary)
             }
             Section {
-                ModelRow(name: "Typhoon 2.5", use: L("เรียบเรียงข้อความ ใช้กับปุ่ม AI", "Rewrites text for the AI key"), downloads: model.rewriting)
+                ModelRow(name: L("ชุดเรียบเรียง", "Rewriting files"), use: L("เรียบเรียงข้อความ ใช้กับปุ่ม AI (Typhoon 2.5)", "Rewrites text for the AI key (Typhoon 2.5)"), downloads: model.rewriting)
                 Text(L("ใช้หน่วยความจำราว 2.6 GB ระหว่างทำงาน และคืนให้เครื่องเมื่อไม่ได้ใช้ 5 นาที", "Uses about 2.6 GB of memory while working and frees it after 5 idle minutes.")).font(.caption).foregroundStyle(.secondary)
             }
             Section {
-                ModelRow(name: "ChindaMT", use: L("แปลเป็นอังกฤษ ใช้กับปุ่ม AI", "Translates to English for the AI key"), downloads: model.translating)
-                Text(L("ใช้หน่วยความจำราว 2.8 GB ระหว่างทำงาน ไม่อยู่ในหน่วยความจำพร้อมกับ Typhoon", "Uses about 2.8 GB of memory while working, never together with Typhoon.")).font(.caption).foregroundStyle(.secondary)
+                ModelRow(name: L("ชุดแปลอังกฤษ", "Translation files"), use: L("แปลเป็นอังกฤษ ใช้กับปุ่ม AI (ChindaMT)", "Translates to English for the AI key (ChindaMT)"), downloads: model.translating)
+                Text(L("ใช้หน่วยความจำราว 2.8 GB ระหว่างทำงาน ไม่ใช้พร้อมกับชุดเรียบเรียง", "Uses about 2.8 GB of memory while working, never together with the rewriting files.")).font(.caption).foregroundStyle(.secondary)
             }
             Section(L("พื้นที่", "Storage")) {
-                LabeledContent(L("โมเดลทั้งหมด", "All models"), value: bytes(model.speech.sizeOnDisk + model.rewriting.sizeOnDisk + model.translating.sizeOnDisk))
+                LabeledContent(L("ที่ดาวน์โหลดทั้งหมด", "All downloads"), value: bytes(model.speech.sizeOnDisk + model.rewriting.sizeOnDisk + model.translating.sizeOnDisk))
                 if let free = ModelStore.freeSpace() { LabeledContent(L("ว่างในเครื่อง", "Free on this Mac"), value: bytes(free)) }
             }
         }

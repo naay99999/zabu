@@ -16,7 +16,7 @@ import ZabuCore
     private func cleanUp() { try? FileManager.default.removeItem(at: folder) }
     private func say(_ entry: HistoryEntry, to session: PracticeSession) throws {
         let receive = try #require(session.receiver())
-        receive(entry)
+        receive.take(entry)
     }
     private let misheard = HistoryEntry(transcript: "สร้างบ้านใหม่แล้ว push ขึ้น GitHub")
 
@@ -25,6 +25,10 @@ import ZabuCore
         let (model, session) = make(.firstRun)
         func receives() -> Bool { model.controller.receiver?() != nil }
         #expect(session.page == .checklist && !receives())
+        session.skipPage()
+        #expect(session.page == .hello && receives())
+        session.skipPage()
+        #expect(session.page == .tryOut && receives())
         session.skipPage()
         #expect(session.page == .practice && receives())
         session.isFront = { false }
@@ -45,7 +49,9 @@ import ZabuCore
         let (_, session) = make()
         let receive = try #require(session.receiver())
         session.next()
-        receive(misheard)
+        receive.take(misheard)
+        receive.fail("ไม่ได้ยินเสียงพูด")
+        #expect(session.problem == nil)
         #expect(session.heard == nil && session.result == nil)
     }
 
@@ -86,8 +92,10 @@ import ZabuCore
     @Test func pagesInOrder() {
         defer { cleanUp() }
         let (_, first) = make(.firstRun)
-        first.next()
-        #expect(first.page == .practice && first.index == 0)
+        for page in [PracticeSession.Page.hello, .tryOut, .practice] {
+            first.next()
+            #expect(first.page == page && first.index == 0)
+        }
         for _ in 1..<PracticeSentence.all.count { first.next() }
         #expect(first.page == .practice && first.index == 5)
         first.next()
@@ -122,7 +130,7 @@ import ZabuCore
     @Test func theAIPageOnlyShowsWhatCameOut() throws {
         defer { cleanUp() }
         let (_, session) = make(.firstRun)
-        for _ in 0..<3 { session.skipPage() }
+        while session.page != .ai { session.skipPage() }
         try say(HistoryEntry(transcript: "ส่งงานวันจันทร์ เอ้ย วันอังคาร", rewrite: "ส่งงานวันอังคาร", mode: .prompt), to: session)
         #expect(session.heard?.rewrite == "ส่งงานวันอังคาร" && session.result == nil)
     }
@@ -137,5 +145,57 @@ import ZabuCore
         #expect(starts("skype", "Stripe"))
         // Counted as the model heard it.
         #expect(!starts("Bass", "Baas", [Correction(heard: "บาส", wanted: "Bass")]))
+    }
+
+    @Test func theChatOnlyGetsTextWithTheCursorInIt() throws {
+        defer { cleanUp() }
+        let (model, session) = make(.firstRun)
+        while session.page != .tryOut { session.skipPage() }
+        try say(HistoryEntry(transcript: "ก๋วยเตี๋ยว"), to: session)
+        #expect(session.draft.isEmpty && session.missedField)
+        session.isInField = true
+        try say(HistoryEntry(transcript: "ก๋วยเตี๋ยว"), to: session)
+        #expect(session.draft == "ก๋วยเตี๋ยว" && !session.missedField)
+        #expect(model.history.isEmpty && model.lastEntry == nil)
+    }
+
+    @Test func aProblemStaysUntilTheNextTry() throws {
+        defer { cleanUp() }
+        let (_, session) = make()
+        let receive = try #require(session.receiver())
+        receive.fail("ไม่ได้ยินเสียงพูด")
+        #expect(session.problem == "ไม่ได้ยินเสียงพูด" && session.heard == nil)
+        try say(misheard, to: session)
+        #expect(session.problem == nil && session.heard == misheard)
+    }
+
+    @Test func theKeyIsOnlyTriedOutOnTheChecklistInFront() {
+        defer { cleanUp() }
+        let (_, session) = make(.firstRun)
+        #expect(session.takesKeyTest())
+        // Pressed, but not registered in this test.
+        #expect(!session.keyWorks)
+        session.isFront = { false }
+        #expect(!session.takesKeyTest())
+        session.isFront = { true }
+        session.skipPage()
+        #expect(!session.takesKeyTest())
+    }
+
+    @Test func skippingTheSetupStillShowsHowToUseIt() {
+        defer { cleanUp() }
+        let (_, session) = make(.firstRun)
+        session.skipToSummary()
+        #expect(session.page == .summary)
+    }
+
+    @Test func theHowToLeavesOutSetupAndPractice() {
+        defer { cleanUp() }
+        let (_, session) = make(.howTo)
+        #expect(session.page == .hello && session.pageNumber == 1)
+        session.next()
+        #expect(session.page == .tryOut)
+        session.next()
+        #expect(session.page == .summary && session.pageNumber == 3)
     }
 }

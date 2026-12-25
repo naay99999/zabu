@@ -51,10 +51,12 @@ public struct Presentation: Sendable, Equatable {
                 hint: isSlow ? L("กด Esc เพื่อยกเลิก", "Press Esc to cancel") : nil, badge: mode.name)
         }
         if case .listening(let handsFree) = activity {
-            let message = handsFree ? L("แตะ \(keyName) เมื่อพูดจบ", "Tap \(keyName) when you are done") : L("กำลังฟัง", "Listening")
+            let message = handsFree
+                ? L("แตะ \(keyName) เมื่อพูดจบ", "Tap \(keyName) when you are done")
+                : L("ปล่อย \(keyName) เมื่อพูดจบ", "Let go of \(keyName) when you are done")
             return Presentation(
                 pose: .listening, message: message, showsLevel: true, live: live.isEmpty ? nil : live,
-                hint: handsFree && !live.isEmpty ? message : nil, badge: mode?.name)
+                hint: live.isEmpty ? nil : message, badge: mode?.name)
         }
         return Presentation(pose: .writing, message: L("กำลังเขียน", "Writing"), showsLevel: false, badge: mode?.name)
     }

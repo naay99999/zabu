@@ -15,6 +15,8 @@ import ZabuCore
         "Remove filler words (เอ่อ อืม เอิ่ม)", "ครับ", "ค่ะ", "skype, สไตร",
         // The sentence for trying the AI key.
         "ส่งงานวันจันทร์ เอ้ย วันอังคาร",
+        // The first sentence to say. Zabu listens for Thai.
+        "พรุ่งนี้บ่ายสองเจอกันนะ",
         // Only measured, never shown.
         "ก ปู่ที่ Ag",
     ]

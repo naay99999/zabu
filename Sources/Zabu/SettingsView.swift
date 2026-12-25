@@ -26,7 +26,7 @@ struct SettingsView: View {
             AISettings(model: model).tabItem { Label(L("ปุ่ม AI", "AI Key"), systemImage: "sparkles") }.tag(AppModel.SettingsTab.ai)
             VocabularySettings(model: model, openPractice: openPractice).tabItem { Label(L("ศัพท์", "Words"), systemImage: "character.book.closed") }
                 .tag(AppModel.SettingsTab.words)
-            ModelsSettings(model: model).tabItem { Label(L("โมเดล", "Models"), systemImage: "internaldrive") }
+            ModelsSettings(model: model).tabItem { Label(L("ดาวน์โหลด", "Downloads"), systemImage: "internaldrive") }
                 .tag(AppModel.SettingsTab.models)
             HistorySettings(model: model, openHistory: openHistory)
                 .tabItem { Label(L("ประวัติ", "History"), systemImage: "clock.arrow.circlepath") }.tag(AppModel.SettingsTab.history)
@@ -47,7 +47,7 @@ struct GeneralSettings: View {
 
     var body: some View {
         Form {
-            Section(L("ปุ่มลัด", "Key")) { HotkeyPicker(model: model) }
+            Section(L("ปุ่มสำหรับพูด", "Key for talking")) { HotkeyPicker(model: model) }
             Section(L("ซาบู", "Zabu")) {
                 Toggle(isOn: Binding(
                     get: { model.settings.showsCharacter }, set: { on in model.update { $0.showsCharacter = on } })
@@ -145,7 +145,7 @@ struct VocabularySettings: View {
                     get: { model.settings.boostsWords }, set: { on in model.update { $0.boostsWords = on } })
                 ) {
                     Text(L("ตั้งใจฟังศัพท์ในรายการนี้", "Listen for the words in this list"))
-                    Text(L("ได้ยินคำที่คุณสอนและศัพท์ dev แม่นขึ้น ใช้เวลาเพิ่มไม่ถึง 0.1 วินาที", "Hears words you taught and developer terms better. Adds less than 0.1 seconds."))
+                    Text(L("ได้ยินคำที่คุณสอนและศัพท์เขียนโปรแกรมแม่นขึ้น ใช้เวลาเพิ่มไม่ถึง 0.1 วินาที", "Hears words you taught and developer terms better. Adds less than 0.1 seconds."))
                 }
                 if model.settings.boostsWords, model.settings.wordsLeftOut(dev: model.devVocabulary) > 0 {
                     Text(L("ตั้งใจฟังได้ \(WordList.limit) คำ เริ่มจากคำที่คุณสอนล่าสุด คำที่เหลือยังถูกแก้ให้ตามปกติ", "Zabu listens for up to \(WordList.limit) words, newest first. The others are still corrected as usual."))
@@ -172,8 +172,8 @@ struct VocabularySettings: View {
                 }
                 .labelsHidden()
             }
-            Section(L("ศัพท์ dev ที่มีมาให้", "Built-in developer terms")) {
-                Toggle(L("ใช้ชุดศัพท์ dev", "Use developer terms"), isOn: Binding(
+            Section(L("ศัพท์เขียนโปรแกรมที่มีมาให้", "Built-in developer terms")) {
+                Toggle(L("ใช้ศัพท์เขียนโปรแกรม", "Use developer terms"), isOn: Binding(
                     get: { model.settings.useDevVocabulary }, set: { on in model.update { $0.useDevVocabulary = on } }))
                 if model.settings.useDevVocabulary {
                     ForEach(model.devVocabulary) { entry in

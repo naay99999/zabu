@@ -115,9 +115,9 @@ import ZabuCore
         }
         func say(_ text: String, _ session: PracticeSession) throws {
             let receive = try #require(session.receiver())
-            receive(HistoryEntry(transcript: text))
+            receive.take(HistoryEntry(transcript: text))
         }
-        func page(_ name: String, _ readiness: PracticePage.Readiness = .ready, saying text: String? = nil) throws {
+        func page(_ name: String, _ readiness: Readiness = .ready, saying text: String? = nil) throws {
             let session = session()
             if let text { try say(text, session) }
             try photograph(PracticePage(model: model, session: session, readiness: readiness).frame(minHeight: 280).padding(24).frame(width: 520), name)
@@ -131,9 +131,30 @@ import ZabuCore
         try page("p6-other-words", saying: "สร้าง branch ใหม่แล้ว push ขึ้นกิ๊ฟฮับ")
         try page("p7-again", saying: "วันนี้อากาศดีมาก")
         let whole = session(.firstRun)
-        for name in ["p0-checklist", "p8-practice", "p9-comfort", "p9-ai", "p9-summary-empty"] {
+        for name in ["p0-checklist", "p8-hello", "p8-try-out", "p8-practice", "p9-comfort", "p9-ai", "p9-summary-empty"] {
             try photograph(OnboardingView(model: model, session: whole) {}, name)
             whole.skipPage()
+        }
+        func sized(_ view: some View) -> some View { view.frame(minHeight: 280).padding(24).frame(width: 520) }
+        let hello = session(.firstRun)
+        hello.skipPage()
+        try photograph(sized(HelloPage(model: model, session: hello, readiness: .ready)), "q1-hello")
+        try #require(hello.receiver()).fail(L("ไม่ได้ยินเสียงพูด", "No speech heard"))
+        try photograph(sized(HelloPage(model: model, session: hello, readiness: .ready)), "q2-hello-nothing-heard")
+        try say(HelloPage.example, hello)
+        try photograph(sized(HelloPage(model: model, session: hello, readiness: .ready)), "q3-hello-heard")
+        hello.skipPage()
+        try photograph(sized(TryOutPage(model: model, session: hello, readiness: .ready)), "q4-try-out")
+        try say("ก๋วยเตี๋ยวไหม", hello)
+        try photograph(sized(TryOutPage(model: model, session: hello, readiness: .ready)), "q5-try-out-missed")
+        hello.isInField = true
+        try say("ก๋วยเตี๋ยวไหม", hello)
+        try photograph(sized(TryOutPage(model: model, session: hello, readiness: .ready)), "q6-try-out-done")
+        try photograph(KeyTest(model: model).padding(24).frame(width: 520), "q7-key-test")
+        for kind in [PracticeSession.Kind.howTo, .again] {
+            let end = session(kind)
+            end.skipToSummary()
+            try photograph(OnboardingView(model: model, session: end) {}, "q8-summary-\(kind)")
         }
         let done = session()
         try say("สร้างบ๊านใหม่แล้วพุธขึ้น GitHub", done)
@@ -207,7 +228,7 @@ import ZabuCore
             ("6-ai", .init(pose: .listening, message: "กำลังฟัง", showsLevel: true, badge: "คำสั่ง AI")),
             ("7-rewriting", .init(pose: .writing, message: "กำลังเรียบเรียง", showsLevel: false, hint: "กด Esc เพื่อยกเลิก", badge: "สุภาพ")),
             ("4-writing", .init(pose: .writing, message: "กำลังเขียน", showsLevel: false)),
-            ("5-problem", .init(pose: .problem, message: "โหลดโมเดลไม่สำเร็จ เปิดเมนู Zabu เพื่อลองใหม่", showsLevel: false)),
+            ("5-problem", .init(pose: .problem, message: "ซาบูเตรียมตัวไม่สำเร็จ เปิดเมนู Zabu เพื่อลองใหม่", showsLevel: false)),
         ]
         for (name, presentation) in states {
             stage.present(presentation)

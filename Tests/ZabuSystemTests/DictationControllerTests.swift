@@ -410,7 +410,7 @@ private actor FakeRewriter: TextRewriter {
         #expect(c.status == .needsSetup)
         c.press()
         #expect(recorder.starts == 0)
-        #expect(c.status == .notice("ยังตั้งค่าไม่เสร็จ เปิด Zabu จาก menu bar"))
+        #expect(c.status == .notice("ยังตั้งค่าไม่เสร็จ เปิด Zabu จากแถบเมนู"))
     }
 
     @Test func failedLoadIsReportedAndCanBeRetried() async {
@@ -418,7 +418,7 @@ private actor FakeRewriter: TextRewriter {
         let c = await makeController(engine: broken)
         #expect(c.status == .loadFailed)
         c.press()
-        #expect(c.status == .notice("โหลดโมเดลไม่สำเร็จ เปิดเมนู Zabu เพื่อลองใหม่"))
+        #expect(c.status == .notice("ซาบูเตรียมตัวไม่สำเร็จ เปิดเมนู Zabu เพื่อลองใหม่"))
         await broken.repair()
         await c.load()
         c.press()
@@ -607,7 +607,7 @@ private actor FakeRewriter: TextRewriter {
         let c = await makeController()
         hold(c, .rewrite)
         #expect(recorder.starts == 0 && world.missing == 1 && !c.isActive)
-        #expect(c.status == .notice("ต้องดาวน์โหลดโมเดลเรียบเรียงก่อน"))
+        #expect(c.status == .notice("ต้องดาวน์โหลดชุดเรียบเรียงก่อน"))
         hold(c)
         #expect(c.status == .transcribing)
         await engine.answer(.success("ก"))
@@ -676,7 +676,7 @@ private actor FakeRewriter: TextRewriter {
         let c = await makeController()
         hold(c, .rewrite)
         #expect(recorder.starts == 0 && world.missing == 1)
-        #expect(c.status == .notice("ต้องดาวน์โหลดโมเดลแปลก่อน"))
+        #expect(c.status == .notice("ต้องดาวน์โหลดชุดแปลก่อน"))
         world.settings.rewriteMode = .prompt
         c.press(.rewrite)
         #expect(recorder.starts == 1 && world.missing == 1)
@@ -807,7 +807,7 @@ private actor FakeRewriter: TextRewriter {
     @Test func aReceiverGetsTheTextInsteadOfTheApp() async {
         let controller = await makeController()
         var received: [HistoryEntry] = []
-        controller.receiver = { { received.append($0) } }
+        controller.receiver = { DictationReceiver { received.append($0) } }
         hold(controller)
         await engine.answer(.success("สร้างบ้านใหม่"))
         await controller.work?.value
@@ -819,7 +819,7 @@ private actor FakeRewriter: TextRewriter {
     @Test func theReceiverIsChosenWhenTalkingStarts() async {
         let controller = await makeController()
         var received = 0
-        controller.receiver = { { _ in received += 1 } }
+        controller.receiver = { DictationReceiver { _ in received += 1 } }
         controller.press()
         controller.receiver = { nil }
         world.time += 1
@@ -839,7 +839,7 @@ private actor FakeRewriter: TextRewriter {
     @Test func cancellingTellsTheReceiverNothing() async {
         let controller = await makeController()
         var received = 0
-        controller.receiver = { { _ in received += 1 } }
+        controller.receiver = { DictationReceiver { _ in received += 1 } }
         hold(controller)
         let transcribing = controller.work
         controller.cancel()
@@ -859,7 +859,7 @@ private actor FakeRewriter: TextRewriter {
     @Test func aReceiverAlsoGetsTheRewrite() async {
         let controller = await makeController()
         var received: [HistoryEntry] = []
-        controller.receiver = { { received.append($0) } }
+        controller.receiver = { DictationReceiver { received.append($0) } }
         hold(controller, .rewrite)
         await engine.answer(.success("ช่วยแก้หน้า login หน่อย"))
         await rewriter.answer(.success("แก้หน้า login"))
@@ -867,5 +867,16 @@ private actor FakeRewriter: TextRewriter {
         #expect(received.map(\.transcript) == ["ช่วยแก้หน้า login หน่อย"])
         #expect(received.map(\.rewrite) == ["แก้หน้า login"])
         #expect(inserter.inserted.isEmpty)
+    }
+
+    @Test func aReceiverHearsWhyThereIsNoText() async {
+        let controller = await makeController()
+        var received = 0, problems: [String] = []
+        controller.receiver = { DictationReceiver(take: { _ in received += 1 }, fail: { problems.append($0) }) }
+        hold(controller)
+        await engine.answer(.success(""))
+        await controller.work?.value
+        #expect(problems == ["ไม่ได้ยินเสียงพูด"] && received == 0)
+        #expect(controller.status == .notice("ไม่ได้ยินเสียงพูด"))
     }
 }

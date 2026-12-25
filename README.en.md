@@ -60,7 +60,7 @@ Download `Zabu-<version>.dmg` from the [Releases](https://github.com/naay99999/z
 
 Open Zabu and follow the 4 steps in the first window: the Microphone permission, the Accessibility permission, the speech model and the key.
 
-Then read six sentences to Zabu. If a term such as branch or push is heard as another word, Zabu asks whether to remember it. You can skip this, and practise again in the settings, under Words. What you say there is not pasted and not kept in the history.
+Then say your first sentence and answer a pretend chat with your voice. After that, read six sentences with coding words to Zabu. If a term such as branch or push is heard as another word, Zabu asks whether to remember it. You can skip this, and practise again in the settings, under Words. What you say there is not pasted and not kept in the history. To see the first steps again, choose How to use Zabu in the menu.
 
 **If macOS does not open it:** Apple has not checked (notarized) Zabu, so you have to allow it once. Try to open it, then go to System Settings → Privacy & Security, scroll down and click **Open Anyway** ([Apple's guide](https://support.apple.com/en-au/102445)). Only do this with a file whose source you trust.
 

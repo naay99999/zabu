@@ -40,7 +40,7 @@ struct ModelDownloadView: View {
                 }
                 .disabled(downloads.isBlocked())
                 if downloads.isBlocked() {
-                    Text(L("กำลังดาวน์โหลดโมเดลอื่นอยู่", "Another model is downloading")).font(.caption).foregroundStyle(.secondary)
+                    Text(L("กำลังดาวน์โหลดชุดอื่นอยู่", "Something else is downloading")).font(.caption).foregroundStyle(.secondary)
                 }
                 problem
             }

@@ -20,6 +20,18 @@ import ZabuSpeech
 extension AudioRecorder: Recording {}
 extension TextInserter: TextInserting {}
 
+/// Something that gets what is said instead of the app in front.
+@MainActor public struct DictationReceiver {
+    public let take: (HistoryEntry) -> Void
+    /// Called with the notice when nothing could be made of the recording.
+    public let fail: (String) -> Void
+
+    public init(take: @escaping (HistoryEntry) -> Void, fail: @escaping (String) -> Void = { _ in }) {
+        self.take = take
+        self.fail = fail
+    }
+}
+
 /// Runs one dictation at a time: record, transcribe, clean up, rewrite if the AI key was used, insert.
 @MainActor @Observable public final class DictationController {
     public enum Status: Equatable {
@@ -72,9 +84,9 @@ extension TextInserter: TextInserting {}
     /// Called for everything that was understood, except in password fields.
     @ObservationIgnored public var onEntry: ((HistoryEntry) -> Void)?
     /// Asked when a recording starts. What it returns gets the text instead of the app in front, and `onEntry` does not.
-    @ObservationIgnored public var receiver: (() -> ((HistoryEntry) -> Void)?)?
+    @ObservationIgnored public var receiver: (() -> DictationReceiver?)?
     /// Of the current run.
-    @ObservationIgnored private var receive: ((HistoryEntry) -> Void)?
+    @ObservationIgnored private var receive: DictationReceiver?
 
     public init(
         engine: any TranscriptionEngine, recorder: any Recording, inserter: any TextInserting,
@@ -166,7 +178,7 @@ extension TextInserter: TextInserting {}
         if !isActive {
             // Without the speech model there is something more basic to say.
             if purpose == .rewrite, machine.isReady, rewriterStatus(settings().rewriteMode) == .missing {
-                show(settings().rewriteMode == .translate ? L("ต้องดาวน์โหลดโมเดลแปลก่อน", "Download the translation model first") : L("ต้องดาวน์โหลดโมเดลเรียบเรียงก่อน", "Download the rewriting model first"))
+                show(settings().rewriteMode == .translate ? L("ต้องดาวน์โหลดชุดแปลก่อน", "Download the translation files first") : L("ต้องดาวน์โหลดชุดเรียบเรียงก่อน", "Download the rewriting files first"))
                 onRewriterMissing?()
                 return
             }
@@ -213,9 +225,9 @@ extension TextInserter: TextInserting {}
         case .notifyBusy: show(L("กำลังถอดเสียงอยู่", "Still transcribing"))
         case .notifyNotReady:
             switch model {
-            case .loading: show(L("กำลังโหลดโมเดล", "Loading the model"))
-            case .failed: show(L("โหลดโมเดลไม่สำเร็จ เปิดเมนู Zabu เพื่อลองใหม่", "The model did not load. Try again from the Zabu menu."))
-            case .notLoaded, .loaded: show(L("ยังตั้งค่าไม่เสร็จ เปิด Zabu จาก menu bar", "Setup is not finished. Open Zabu from the menu bar."))
+            case .loading: show(L("ซาบูกำลังเตรียมตัว รอสักครู่", "Zabu is getting ready. One moment."))
+            case .failed: show(L("ซาบูเตรียมตัวไม่สำเร็จ เปิดเมนู Zabu เพื่อลองใหม่", "Zabu could not get ready. Try again from the Zabu menu."))
+            case .notLoaded, .loaded: show(L("ยังตั้งค่าไม่เสร็จ เปิด Zabu จากแถบเมนู", "Setup is not finished. Open Zabu from the menu bar."))
             }
         }
         if !isActive, let late = lateNotice {
@@ -236,6 +248,7 @@ extension TextInserter: TextInserting {}
             logger.error("Recording failed to start: \(error)")
             _ = machine.handle(.cancel)
             show(Self.microphoneFailed)
+            receive?.fail(Self.microphoneFailed)
             return
         }
         let settings = settings()
@@ -268,11 +281,11 @@ extension TextInserter: TextInserting {}
             samples = try recording.get()
         } catch {
             logger.error("Recording could not be read: \(error)")
-            work = Task { finish(run, notice: Self.microphoneFailed) }
+            work = Task { fail(run, notice: Self.microphoneFailed) }
             return
         }
         guard AudioSegmenter.hasSpeech(samples) else {
-            work = Task { finish(run, notice: L("ไม่ได้ยินเสียงพูด", "No speech heard")) }
+            work = Task { fail(run, notice: L("ไม่ได้ยินเสียงพูด", "No speech heard")) }
             return
         }
         let started = now()
@@ -288,10 +301,10 @@ extension TextInserter: TextInserting {}
             } catch {
                 guard run == self.run else { return }
                 logger.error("Transcription failed: \(error)")
-                finish(run, notice: L("ถอดเสียงไม่สำเร็จ ลองใหม่อีกครั้ง", "Could not transcribe. Please try again."))
+                fail(run, notice: L("ถอดเสียงไม่สำเร็จ ลองใหม่อีกครั้ง", "Could not transcribe. Please try again."))
                 return
             }
-            guard !text.isEmpty else { return finish(run, notice: L("ไม่ได้ยินเสียงพูด", "No speech heard")) }
+            guard !text.isEmpty else { return fail(run, notice: L("ไม่ได้ยินเสียงพูด", "No speech heard")) }
             logger.info("Transcribed \(Double(samples.count) / 16000, format: .fixed(precision: 1)) s of audio in \(self.now() - started, format: .fixed(precision: 3)) s")
 
             var result = Rewritten(text: text)
@@ -308,7 +321,7 @@ extension TextInserter: TextInserting {}
                 mode: result.isRewrite ? mode : nil, ending: result.ending)
             if let receive {
                 finish(run, notice: result.notice)
-                return receive(entry)
+                return receive.take(entry)
             }
             if !isSecure, !inserter.focusIsSecure() { onEntry?(entry) }
             // The next dictation may start while the clipboard is being restored.
@@ -386,6 +399,14 @@ extension TextInserter: TextInserting {}
         return wasCorrected && !isSecondLine
             ? L("มีการพูดแก้ ตรวจอีกครั้ง: \(list)", "You corrected yourself. Please check: \(list)")
             : L("ตรวจอีกครั้ง: \(list)", "Please check: \(list)")
+    }
+
+    /// Ends a run that has no text to show for it.
+    private func fail(_ run: Int, notice: String) {
+        guard run == self.run else { return }
+        let receive = receive
+        finish(run, notice: notice)
+        receive?.fail(notice)
     }
 
     private func finish(_ run: Int, notice: String? = nil) {

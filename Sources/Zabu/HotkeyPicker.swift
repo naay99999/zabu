@@ -9,7 +9,7 @@ struct HotkeyPicker: View {
         KeyPicker(
             current: model.hotkeyIsActive ? Shortcut.name(of: model.settings.hotkey) : L("ยังไม่ได้เลือก", "Not chosen yet"),
             presets: [(L("ใช้ปุ่มไมค์ (F5)", "Use mic key (F5)"), .micKey), (L("ใช้ Fn / 🌐", "Use Fn / 🌐"), .fn)],
-            note: L("ปุ่มไมค์: ระหว่างเปิด Zabu ปุ่มนี้จะไม่เปิด Dictation และ Siri และจะกลับเป็นเหมือนเดิมเมื่อปิดแอป", "Mic key: while Zabu is open, it does not start Dictation or Siri. It goes back to normal when you quit."),
+            note: L("ปุ่มไมค์: ระหว่างเปิด Zabu ปุ่มนี้จะไม่เปิด Siri หรือการป้อนตามคำบอกของ Mac และจะกลับเป็นเหมือนเดิมเมื่อปิดแอป", "Mic key: while Zabu is open, it does not start Dictation or Siri. It goes back to normal when you quit."),
             problem: model.hotkeyProblem, choose: model.choose)
     }
 }

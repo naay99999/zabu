@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-- **Practice:** after the first setup you read six sentences aloud, and Zabu learns how your "branch", "push", "merge" and "test" sound to it. You can skip it, and repeat it from Settings, Words.
+- **First steps:** the setup asks you to press the key once, so a keyboard that does not send it is noticed right away. You then say an everyday sentence and answer a pretend chat before anything else, and the last page sums up how to use Zabu. The AI model is no longer offered during the setup, where it could hold up the speech model.
+- **Setup:** one step is open at a time, and you can go on while the speech files download. The last page offers to open Zabu at login. "How to use Zabu" in the menu shows the first steps again.
+- **Plain words:** the app talks about speech, rewriting and translation files instead of models. The Models tab is now called Downloads.
+- **Bar:** while you hold the key, it says how to finish.
+- **Practice:** after that you read six sentences aloud, and Zabu learns how your "branch", "push", "merge" and "test" sound to it. You can skip it, and repeat it from Settings, Words.
 - **Ordinary words:** บ้าน or พุธ taught as one of those terms only changes when the talk is about code. This also applies to words you taught before. The correction window warns before an ordinary word would change everywhere.
 
 ## 0.1.0 (pre-release, 2026-12-24)

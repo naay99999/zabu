@@ -91,7 +91,7 @@ import ZabuSpeech
             try await store.delete()
             state = .idle
         } catch {
-            state = .failed(L("ลบโมเดลไม่สำเร็จ", "Could not delete the model"))
+            state = .failed(L("ลบไม่สำเร็จ", "Could not delete the files"))
         }
         await refresh()
     }

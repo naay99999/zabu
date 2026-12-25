@@ -17,11 +17,11 @@ struct AISettings: View {
                 }
                 .padding(.vertical, 6)
                 if downloads.status != .ready {
-                    LabeledContent(isTranslating ? L("ต้องมีโมเดลแปลก่อน", "Needs the translation model") : L("ต้องมีโมเดลเรียบเรียงก่อน", "Needs the rewriting model")) {
+                    LabeledContent(isTranslating ? L("ต้องดาวน์โหลดชุดแปลก่อน", "Needs the translation files") : L("ต้องดาวน์โหลดชุดเรียบเรียงก่อน", "Needs the rewriting files")) {
                         ModelDownloadView(downloads: downloads)
                     }
                 } else if isTranslating, model.rewriting.status != .ready {
-                    LabeledContent(L("มีโมเดลเรียบเรียงด้วยจะแปลประโยคที่พูดแก้ได้ถูกขึ้น", "With the rewriting model, sentences you corrected while talking translate better")) {
+                    LabeledContent(L("มีชุดเรียบเรียงด้วยจะแปลประโยคที่พูดแก้ได้ถูกขึ้น", "With the rewriting files, sentences you corrected while talking translate better")) {
                         ModelDownloadView(downloads: model.rewriting)
                     }
                 }
@@ -82,7 +82,7 @@ struct AISettings: View {
                 if !model.examples.isEmpty || model.examplesAreSetAside {
                     Button(L("ลบทั้งหมด…", "Delete all…"), role: .destructive) { asksToForget = true }
                 }
-                Text(L("เก็บ 3 ตัวอย่างล่าสุดของแต่ละโหมดและคำลงท้ายไว้ในเครื่องนี้ ไม่ได้ train โมเดล ถ้ายาวรวมกันเกิน 1,000 ตัวอักษรจะใช้เฉพาะอันใหม่ โหมดแปลอังกฤษไม่ใช้ตัวอย่าง เพราะทดลองแล้วแปลแย่ลง", "Keeps the 3 latest examples of each mode and sentence ending on this Mac. The model is not trained. Past 1,000 characters in total, only the newer ones are used. To English uses none, because they made translations worse in tests."))
+                Text(L("เก็บ 3 ตัวอย่างล่าสุดของแต่ละโหมดและคำลงท้ายไว้ในเครื่องนี้ ให้ AI ดูเป็นแนวทาง ถ้ายาวรวมกันเกิน 1,000 ตัวอักษรจะใช้เฉพาะอันใหม่ โหมดแปลอังกฤษไม่ใช้ตัวอย่าง เพราะทดลองแล้วแปลแย่ลง", "Keeps the 3 latest examples of each mode and sentence ending on this Mac. The AI looks at them as a guide. Past 1,000 characters in total, only the newer ones are used. To English uses none, because they made translations worse in tests."))
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {

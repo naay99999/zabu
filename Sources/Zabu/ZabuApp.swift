@@ -61,7 +61,7 @@ import ZabuSystem
 
 /// Plain windows, because a menu bar app has no scene that is always there to open them from.
 @MainActor final class Windows: NSObject, NSWindowDelegate {
-    enum Kind: CaseIterable { case onboarding, practice, settings, correction, example, history, about }
+    enum Kind: CaseIterable { case onboarding, practice, howTo, settings, correction, example, history, about }
 
     private let model: AppModel
     private var open: [Kind: NSWindow] = [:]
@@ -74,8 +74,8 @@ import ZabuSystem
         // These always start from the latest text.
         if kind == .correction || kind == .example { close(kind) }
         // Only one of these can listen.
-        if kind == .onboarding { close(.practice) }
-        if kind == .practice { close(.onboarding) }
+        let listening: [Kind] = [.onboarding, .practice, .howTo]
+        if listening.contains(kind) { for other in listening where other != kind { close(other) } }
         let window = open[kind] ?? make(kind)
         open[kind] = window
         NSApp.activate()
@@ -95,11 +95,11 @@ import ZabuSystem
     private func make(_ kind: Kind) -> NSWindow {
         let window: NSWindow
         switch kind {
-        case .onboarding, .practice:
-            let session = PracticeSession(model: model, kind: kind == .onboarding ? .firstRun : .again)
+        case .onboarding, .practice, .howTo:
+            let session = PracticeSession(model: model, kind: kind == .onboarding ? .firstRun : kind == .practice ? .again : .howTo)
             let view = OnboardingView(model: model, session: session) { [weak self] in self?.close(kind) }
             window = NSWindow(contentViewController: NSHostingController(rootView: view))
-            window.title = kind == .onboarding ? L("เริ่มใช้ Zabu", "Welcome to Zabu") : L("ฝึกกับซาบู", "Practise with Zabu")
+            window.title = kind == .onboarding ? L("เริ่มใช้ Zabu", "Welcome to Zabu") : kind == .practice ? L("ฝึกกับซาบู", "Practise with Zabu") : L("วิธีใช้ซาบู", "How to Use Zabu")
             session.isFront = { [weak window] in NSApp.isActive && window?.isKeyWindow == true }
             model.practice = session
             window.delegate = self
@@ -136,8 +136,8 @@ extension DictationController.Status {
     var label: String {
         switch self {
         case .needsSetup: L("ยังตั้งค่าไม่เสร็จ", "Setup is not finished")
-        case .loadingModel: L("กำลังโหลดโมเดล ครั้งแรกอาจใช้ราว 15 วินาที", "Loading the model. The first time may take 15 seconds.")
-        case .loadFailed: L("โหลดโมเดลไม่สำเร็จ", "The model did not load")
+        case .loadingModel: L("ซาบูกำลังเตรียมตัว ครั้งแรกอาจใช้ราว 15 วินาที", "Zabu is getting ready. The first time may take 15 seconds.")
+        case .loadFailed: L("ซาบูเตรียมตัวไม่สำเร็จ", "Zabu could not get ready")
         case .ready: L("พร้อม", "Ready")
         case .listening: L("กำลังฟัง", "Listening")
         case .transcribing: L("กำลังถอดเสียง", "Transcribing")
