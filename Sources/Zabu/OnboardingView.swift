@@ -11,7 +11,7 @@ struct OnboardingView: View {
         VStack(spacing: 0) {
             ZabuBanner(.greeting, headHeight: session.page == .checklist ? 84 : 64) {
                 if session.kind != .again {
-                    Text(L("หน้า \(session.pageNumber) จาก \(session.kind.pages.count)", "Page \(session.pageNumber) of \(session.kind.pages.count)")).font(.caption).foregroundStyle(.secondary)
+                    Text(L("หน้า \(session.pageNumber) จาก \(session.pages.count)", "Page \(session.pageNumber) of \(session.pages.count)")).font(.caption).foregroundStyle(.secondary)
                 }
                 Text(heading.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Text(heading.detail).foregroundStyle(.secondary)
@@ -35,6 +35,7 @@ struct OnboardingView: View {
         case .checklist: steps
         case .hello: HelloPage(model: model, session: session, readiness: readiness).frame(minHeight: 280)
         case .tryOut: TryOutPage(model: model, session: session, readiness: readiness).frame(minHeight: 280)
+        case .style: StylePage(model: model, session: session)
         case .practice: PracticePage(model: model, session: session, readiness: readiness).frame(minHeight: 280)
         case .comfort: ComfortPage(model: model, session: session)
         case .ai: AIPage(model: model, session: session).frame(minHeight: 280)
@@ -52,8 +53,10 @@ struct OnboardingView: View {
             (L("ลองพูดประโยคแรก", "Say your first sentence"), L("อ่านออกเสียงตามปกติ ไม่ต้องพูดช้าหรือดังกว่าเดิม", "Read it the way you usually talk, no slower or louder"))
         case .tryOut:
             (L("ลองตอบแชตด้วยเสียง", "Answer a chat with your voice"), L("ข้อความจะขึ้นตรงที่คุณคลิกไว้", "The text goes where you clicked"))
+        case .style:
+            (L("เขียนคำอังกฤษแบบไหน", "How to write English words"), L("เปลี่ยนได้ทุกเมื่อจากเมนูของซาบู", "You can change this in Zabu's menu at any time"))
         case .practice:
-            (L("สอนศัพท์เขียนโปรแกรมให้ซาบู", "Teach Zabu your coding words"), L("อ่านให้ซาบูจำเสียงของคุณ ถ้าไม่ได้ใช้คำพวกนี้ ข้ามได้เลย", "Read these so Zabu learns how you say them. Skip this if you do not use such words."))
+            (L("ให้ซาบูคุ้นเสียงคุณ", "Let Zabu get used to your voice"), L("อ่านประโยคสั้นๆ ถ้าซาบูฟังคำไหนผิด จะถามว่าให้จำไหม", "Read some short sentences. Zabu asks whether to remember a word it misheard."))
         case .comfort:
             (L("ปรับให้ถูกใจ", "Make it yours"), L("เลือกว่าแถบของซาบูจะขึ้นตรงไหนตอนคุณพูด", "Choose where Zabu's bar appears while you talk"))
         case .ai:

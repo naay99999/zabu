@@ -12,7 +12,10 @@ import ZabuCore
         // What somebody said, and what the four Thai modes make of it.
         "When you say “เออ ส่งงานวันจันทร์ เอ้ย วันอังคารนะ”", "ส่งงานวันอังคาร", "รบกวนส่งงานวันอังคาร", "รบกวนส่งงานวันอังคารนะครับ",
         "รบกวนส่งงานวันอังคารนะคะ", "ส่งงานวันอังคารนะ", "โปรดส่งงานภายในวันอังคาร", "ช่วยแก้ เอ่อ file login หน่อย",
-        "Remove filler words (เอ่อ อืม เอิ่ม)", "ครับ", "ค่ะ", "skype, สไตร",
+        "Remove filler words (เอ่อ อืม เอิ่ม)", "ครับ", "ค่ะ", "นัดธิดา, นัดทิดา",
+        // The two ways to write English words.
+        "In Thai letters: จองคลาสโยคะวันเสาร์", "In English letters: จอง class โยคะวันเสาร์",
+        "When you say “จองคลาสโยคะวันเสาร์”, what would you like to get?", "Plain (คลาส)",
         // The sentence for trying the AI key.
         "ส่งงานวันจันทร์ เอ้ย วันอังคาร",
         // The first sentence to say. Zabu listens for Thai.

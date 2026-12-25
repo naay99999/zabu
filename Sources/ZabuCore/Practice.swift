@@ -9,20 +9,19 @@ public enum PracticeResult: Sendable, Equatable {
     case tryAgain
 }
 
-/// A sentence to read aloud, so that Zabu learns how this user's developer terms sound to it.
+/// A sentence to read aloud, so that Zabu learns how this user's English words sound to it.
 public struct PracticeSentence: Sendable, Equatable {
     public let text: String
-    /// Every occurrence, in order. Each term needs neighbours in `CodeContext`.
+    /// Every occurrence, in order. In small letters and on the bundled list.
     public let targets: [String]
 
     /// The same terms come back next to other words, because nobody says a word the same way every time.
     public static let all = [
-        PracticeSentence(text: "สร้าง branch ใหม่ แล้ว push ขึ้น GitHub", targets: ["branch", "push"]),
-        PracticeSentence(text: "ลบ branch เก่า หลัง merge เข้า main แล้ว", targets: ["branch", "merge"]),
-        PracticeSentence(text: "แก้ bug เสร็จแล้ว push ขึ้น branch นี้", targets: ["push", "branch"]),
-        PracticeSentence(text: "รัน test ให้ผ่านก่อน แล้วค่อย push", targets: ["test", "push"]),
-        PracticeSentence(text: "merge โค้ดล่าสุด แล้วรัน test อีกรอบ", targets: ["merge", "test"]),
-        PracticeSentence(text: "แก้ test ที่พัง แล้ว merge เข้า production", targets: ["test", "merge"]),
+        PracticeSentence(text: "จอง class โยคะ แล้วดู package ที่คุ้มสุด", targets: ["class", "package"]),
+        PracticeSentence(text: "มือถือรุ่นนี้มี feature ใหม่ แต่ขึ้น error บ่อย", targets: ["feature", "error"]),
+        PracticeSentence(text: "ลอง login แล้ว แต่ระบบขึ้น error ตลอด", targets: ["login", "error"]),
+        PracticeSentence(text: "เลื่อน class วันเสาร์ เพราะแอปยัง login ไม่ได้", targets: ["class", "login"]),
+        PracticeSentence(text: "ซื้อ package นี้ เพราะมี feature ครบ", targets: ["package", "feature"]),
     ]
 
     /// More characters than this are more than one misheard word.
@@ -45,7 +44,9 @@ public struct PracticeSentence: Sendable, Equatable {
                 continue
             }
             let found = UserSettings.asHeard(Correction(heard: heard, wanted: target), replacements: replacements)
-            if ([heard] + found.map(\.heard)).contains(where: { Self.isAnother($0, than: target, in: dev) }) {
+            if ([heard] + found.map(\.heard)).contains(where: {
+                Self.isAnother($0, than: target, in: dev) || !CodeContext.canSuggest($0, for: target)
+            }) {
                 isUnclear = true
             } else {
                 corrections += found.filter { !corrections.contains($0) }

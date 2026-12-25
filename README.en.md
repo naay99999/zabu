@@ -18,11 +18,11 @@ Speak Thai mixed with English and get text at the cursor of any app on your Mac.
 - A small bar shows a draft while you talk. The pasted text is more accurate. Choose where the bar appears in the settings
 - Choose Fn or another key in the settings
 
-Zabu writes developer terms the usual way (คอมมิต → commit), drops filler words and remembers words you correct in the **History** window. It never presses Enter, so you always get to read before you send.
+You choose how English words are written, in the menu under English words: **Plain** (จองคลาสโยคะ) is the default, and **English mixed in** gives จอง class โยคะ and คอมมิต → commit. Zabu drops filler words and remembers words you correct in the **History** window. It never presses Enter, so you always get to read before you send.
 
 <p align="center"><img src="docs/images/correction-en.png" width="400" alt="Correcting บาส to branch, and Zabu offers to remember it"></p>
 
-It also **listens for** the words you taught it and for developer terms, with a second small model that comes with the app. In a [test](Tests/BoostCases/README.md) with 10 real sentences, the terms it got right rose from 29 to 34 out of 44, for about 0.03 seconds more. It listens for up to 150 words. You can turn it off in the settings, under Words.
+It also **listens for** the words you taught it and, with English mixed in, for a list of English words, with a second small model that comes with the app. In a [test](Tests/BoostCases/README.md) with 10 real sentences, the terms it got right rose from 29 to 34 out of 44, for about 0.03 seconds more. It listens for up to 150 words. You can turn it off in the settings, under Words.
 
 ## The AI key (experimental)
 
@@ -60,7 +60,7 @@ Download `Zabu-<version>.dmg` from the [Releases](https://github.com/naay99999/z
 
 Open Zabu and follow the 4 steps in the first window: the Microphone permission, the Accessibility permission, the speech model and the key.
 
-Then say your first sentence and answer a pretend chat with your voice. After that, read six sentences with coding words to Zabu. If a term such as branch or push is heard as another word, Zabu asks whether to remember it. You can skip this, and practise again in the settings, under Words. What you say there is not pasted and not kept in the history. To see the first steps again, choose How to use Zabu in the menu.
+Then say your first sentence and answer a pretend chat with your voice. Then choose how English words are written. With English mixed in, you read five sentences to Zabu. If a word such as class or package is heard as another word, Zabu asks whether to remember it. You can skip this, and practise again in the settings, under Words. What you say there is not pasted and not kept in the history. To see the first steps again, choose How to use Zabu in the menu.
 
 **If macOS does not open it:** Apple has not checked (notarized) Zabu, so you have to allow it once. Try to open it, then go to System Settings → Privacy & Security, scroll down and click **Open Anyway** ([Apple's guide](https://support.apple.com/en-au/102445)). Only do this with a file whose source you trust.
 

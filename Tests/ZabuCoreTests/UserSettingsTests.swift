@@ -120,7 +120,7 @@ import Testing
     @Test func missingFileGivesDefaults() {
         let s = SettingsStore(url: url).load()
         #expect(s == UserSettings())
-        #expect(s.hotkey == .micKey && s.mode == .accurate && !s.micKeyConsent && s.removeFillers && s.useDevVocabulary)
+        #expect(s.hotkey == .micKey && s.mode == .accurate && !s.micKeyConsent && s.removeFillers && !s.useDevVocabulary)
     }
     @Test func corruptFileGivesDefaultsAndKeepsBackup() throws {
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -151,6 +151,7 @@ import Testing
     }
     @Test func listensForTheWordsThatAreOn() {
         var settings = UserSettings()
+        settings.useDevVocabulary = true
         settings.vocabulary = [.init(term: "Redux", aliases: ["รีดัก"])]
         settings.disabledBuiltIn = ["push"]
         #expect(settings.wordsToListenFor(dev: dev)?.map(\.term) == ["Redux", "commit"])
@@ -161,11 +162,13 @@ import Testing
     }
     @Test func listensForNothingWhenSwitchedOff() {
         var settings = UserSettings()
+        settings.useDevVocabulary = true
         settings.boostsWords = false
         #expect(settings.wordsToListenFor(dev: dev) == nil)
     }
     @Test func countsTheWordsThatDoNotFit() {
         var settings = UserSettings()
+        settings.useDevVocabulary = true
         #expect(settings.wordsLeftOut(dev: dev) == 0)
         settings.vocabulary = (1...149).map { .init(term: "w\($0)", aliases: ["a\($0)"]) }
         #expect(settings.wordsLeftOut(dev: dev) == 1)

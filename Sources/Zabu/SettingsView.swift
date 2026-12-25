@@ -72,6 +72,7 @@ struct GeneralSettings: View {
                 LoginRows(model: model)
             }
             Section(L("ข้อความ", "Text")) {
+                StylePicker(model: model)
                 Toggle(L("ตัดคำติดปาก (เอ่อ อืม เอิ่ม)", "Remove filler words (เอ่อ อืม เอิ่ม)"), isOn: Binding(
                     get: { model.settings.removeFillers }, set: { on in model.update { $0.removeFillers = on } }))
             }
@@ -136,7 +137,9 @@ struct VocabularySettings: View {
                 ZabuBanner(.greeting) {
                     Text(count == 0 ? L("ซาบูยังไม่รู้จักคำของคุณ", "Zabu does not know your words yet") : L("ซาบูจำคำของคุณได้ \(count) คำแล้ว", "Words Zabu learned from you: \(count)")).font(.headline)
                     Text(L("แก้คำที่ผิดในหน้าต่างประวัติ หรือเพิ่มเองด้านล่าง", "Correct words in the history window, or add them below")).foregroundStyle(.secondary)
-                    Button(L("ฝึกกับซาบู…", "Practise with Zabu…"), action: openPractice).disabled(model.speech.status != .ready)
+                    if model.settings.useDevVocabulary {
+                        Button(L("ฝึกกับซาบู…", "Practise with Zabu…"), action: openPractice).disabled(model.speech.status != .ready)
+                    }
                 }
                 .padding(.vertical, 6)
             }
@@ -145,7 +148,7 @@ struct VocabularySettings: View {
                     get: { model.settings.boostsWords }, set: { on in model.update { $0.boostsWords = on } })
                 ) {
                     Text(L("ตั้งใจฟังศัพท์ในรายการนี้", "Listen for the words in this list"))
-                    Text(L("ได้ยินคำที่คุณสอนและศัพท์เขียนโปรแกรมแม่นขึ้น ใช้เวลาเพิ่มไม่ถึง 0.1 วินาที", "Hears words you taught and developer terms better. Adds less than 0.1 seconds."))
+                    Text(L("ได้ยินคำในแท็บนี้แม่นขึ้น ใช้เวลาเพิ่มไม่ถึง 0.1 วินาที", "Hears the words on this tab better. Adds less than 0.1 seconds."))
                 }
                 if model.settings.boostsWords, model.settings.wordsLeftOut(dev: model.devVocabulary) > 0 {
                     Text(L("ตั้งใจฟังได้ \(WordList.limit) คำ เริ่มจากคำที่คุณสอนล่าสุด คำที่เหลือยังถูกแก้ให้ตามปกติ", "Zabu listens for up to \(WordList.limit) words, newest first. The others are still corrected as usual."))
@@ -165,28 +168,28 @@ struct VocabularySettings: View {
                     }
                 }
                 HStack {
-                    TextField(L("อยากได้", "Wanted"), text: $term, prompt: Text("Stripe"))
-                    TextField(L("ที่มักได้", "Often heard as"), text: $aliases, prompt: Text("skype, สไตร"))
+                    TextField(L("อยากได้", "Wanted"), text: $term, prompt: Text(L("ณัฐธิดา", "Natthida")))
+                    TextField(L("ที่มักได้", "Often heard as"), text: $aliases, prompt: Text(L("นัดธิดา, นัดทิดา", "นัดธิดา, นัดทิดา")))
                     Button(L("เพิ่ม", "Add"), action: add)
                         .disabled(term.trimmingCharacters(in: .whitespaces).isEmpty || newAliases.isEmpty)
                 }
                 .labelsHidden()
             }
-            Section(L("ศัพท์เขียนโปรแกรมที่มีมาให้", "Built-in developer terms")) {
-                Toggle(L("ใช้ศัพท์เขียนโปรแกรม", "Use developer terms"), isOn: Binding(
-                    get: { model.settings.useDevVocabulary }, set: { on in model.update { $0.useDevVocabulary = on } }))
-                if model.settings.useDevVocabulary {
-                    ForEach(model.devVocabulary) { entry in
-                        Toggle(isOn: Binding(
-                            get: { !model.settings.disabledBuiltIn.contains(entry.term) },
-                            set: { on in
-                                model.update {
-                                    if on { $0.disabledBuiltIn.remove(entry.term) } else { $0.disabledBuiltIn.insert(entry.term) }
-                                }
-                            })
-                        ) {
-                            Text(entry.term)
-                            Text(entry.aliases.joined(separator: ", "))
+            if model.settings.useDevVocabulary {
+                Section {
+                    DisclosureGroup(L("คำที่เขียนเป็นอังกฤษให้ (\(model.devVocabulary.count))", "Words written in English (\(model.devVocabulary.count))")) {
+                        ForEach(model.devVocabulary) { entry in
+                            Toggle(isOn: Binding(
+                                get: { !model.settings.disabledBuiltIn.contains(entry.term) },
+                                set: { on in
+                                    model.update {
+                                        if on { $0.disabledBuiltIn.remove(entry.term) } else { $0.disabledBuiltIn.insert(entry.term) }
+                                    }
+                                })
+                            ) {
+                                Text(entry.term)
+                                Text(entry.aliases.joined(separator: ", "))
+                            }
                         }
                     }
                 }

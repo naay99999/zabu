@@ -50,6 +50,12 @@ public enum CodeContext {
         return isEnglish || ThaiWords.contains(heard) || isPhrase(heard) ? .aboutCode : .everywhere
     }
 
+    /// Whether practice may suggest it. Where nothing is known about the words around a term, an ordinary word would change
+    /// in every sentence, and which English words are ordinary is not known.
+    static func canSuggest(_ heard: String, for term: String) -> Bool {
+        neighbours[term.lowercased()] != nil || heard.unicodeScalars.contains(where: ThaiText.isThai) && !ThaiWords.contains(heard)
+    }
+
     /// Ordinary words in a row, such as บ้านเรา. Shorter ones may be a misheard word that only looks like two: แบ and รน.
     private static func isPhrase(_ heard: String) -> Bool {
         guard heard.unicodeScalars.count >= 5 else { return false }

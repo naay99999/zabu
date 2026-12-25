@@ -100,7 +100,7 @@ private actor FakeRewriter: TextRewriter {
     private let recorder = FakeRecorder()
     private let inserter = FakeInserter()
     private final class World {
-        var pid: pid_t? = 5; var time = 0.0; var settings = UserSettings()
+        var pid: pid_t? = 5; var time = 0.0; var settings = { var s = UserSettings(); s.useDevVocabulary = true; return s }()
         var missingModes: Set<RewriteMode> = []
         var examples: [RewriteExample] = []
         var entries: [HistoryEntry] = [], missing = 0

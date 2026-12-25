@@ -34,7 +34,7 @@ struct CorrectionView: View {
     private func note(_ correction: Correction) -> String? {
         let scopes = Self.scopes(of: correction, replacements)
         if scopes.contains(.everywhereThoughOrdinary) { return L("คำนี้เป็นคำไทยทั่วไป จะถูกเปลี่ยนทุกครั้ง", "This is an ordinary Thai word and will change every time") }
-        return scopes.contains(.aboutCode) ? L("แก้เฉพาะตอนพูดเรื่องโค้ด", "Only when talking about code") : nil
+        return scopes.contains(.aboutCode) ? L("แก้เฉพาะเมื่อเข้ากับคำรอบข้าง", "Only where the words around it fit") : nil
     }
 
     var body: some View {

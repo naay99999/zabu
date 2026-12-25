@@ -66,6 +66,7 @@ import ZabuCore
             try photograph(StatusBar(presentation: shown, level: 0.5).padding(), "b\(index)-bar")
         }
         try photograph(SampleBar(done: {}, cancel: {}), "w0-sample-bar")
+        taught.update { $0.useDevVocabulary = true }
         try photograph(VocabularySettings(model: taught).frame(width: 560, height: 480), "w4-words")
         try photograph(VocabularySettings(model: empty).frame(width: 560, height: 480), "w5-no-words")
         try photograph(AboutView().frame(width: 460), "w6-about")
@@ -77,7 +78,7 @@ import ZabuCore
         used.remember(HistoryEntry(
             transcript: "เปิดไฟล์ config ดูก่อนว่า port อะไร แล้วเปลี่ยนเป็น 8080 จากนั้น restart server",
             rewrite: "1. เปิดไฟล์ config ดูว่า port อะไร\n2. เปลี่ยนเป็น 8080\n3. restart server", mode: .prompt))
-        try photographPractice(try model("practice"))
+        try photographPractice(try model("practice") { $0.useDevVocabulary = true })
         try photograph(CorrectionView(model: taught, original: "นัดบ้านพรุ่งนี้ แล้วสร้างบ้านใหม่", edited: "นัด Baan พรุ่งนี้ แล้วสร้างบ้านใหม่", replacements: []) {}, "w10-correction-warning")
         func sized(_ view: some View) -> some View { view.frame(width: 580, height: 520) }
         try photograph(sized(AISettings(model: used)), "h1-ai")
@@ -125,13 +126,13 @@ import ZabuCore
         try page("p1-waiting")
         try page("p2-loading", .loading)
         try page("p2-failed", .failed)
-        try page("p3-correct", saying: "สร้าง branch ใหม่แล้ว push ขึ้น GitHub")
-        try page("p4-misheard", saying: "สร้างบ้านใหม่แล้ว push ขึ้น GitHub")
-        try page("p5-misheard-two", saying: "สร้างบ๊านใหม่แล้วพุธขึ้น GitHub")
-        try page("p6-other-words", saying: "สร้าง branch ใหม่แล้ว push ขึ้นกิ๊ฟฮับ")
+        try page("p3-correct", saying: "จอง class โยคะแล้วดู package ที่คุ้มสุด")
+        try page("p4-misheard", saying: "จองคล้าซโยคะแล้วดู package ที่คุ้มสุด")
+        try page("p5-misheard-two", saying: "จองคล้าซโยคะแล้วดูแพ้กเก้ทที่คุ้มสุด")
+        try page("p6-other-words", saying: "จอง class โยคะแล้วดู package ที่คุ้มมาก")
         try page("p7-again", saying: "วันนี้อากาศดีมาก")
         let whole = session(.firstRun)
-        for name in ["p0-checklist", "p8-hello", "p8-try-out", "p8-practice", "p9-comfort", "p9-ai", "p9-summary-empty"] {
+        for name in ["p0-checklist", "p8-hello", "p8-try-out", "p8-style", "p8-practice", "p9-comfort", "p9-ai", "p9-summary-empty"] {
             try photograph(OnboardingView(model: model, session: whole) {}, name)
             whole.skipPage()
         }
@@ -157,7 +158,7 @@ import ZabuCore
             try photograph(OnboardingView(model: model, session: end) {}, "q8-summary-\(kind)")
         }
         let done = session()
-        try say("สร้างบ๊านใหม่แล้วพุธขึ้น GitHub", done)
+        try say("จองคล้าซโยคะแล้วดูแพ้กเก้ทที่คุ้มสุด", done)
         done.learnAndContinue()
         done.skipPage()
         try photograph(OnboardingView(model: model, session: done) {}, "p9-summary")

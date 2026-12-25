@@ -1,5 +1,5 @@
 name: ศัพท์ที่ฟังผิด / Misheard word
-description: ศัพท์ dev ที่ Zabu เขียนผิด / A developer term Zabu gets wrong
+description: คำที่ Zabu เขียนผิด / A word Zabu gets wrong
 labels: [enhancement]
 body:
   - type: input

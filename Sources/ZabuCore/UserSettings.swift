@@ -11,7 +11,9 @@ public struct UserSettings: Codable, Sendable, Equatable {
     public var micKeyConsent = false
     public var mode: EngineMode = .accurate
     public var removeFillers = true
-    public var useDevVocabulary = true
+    /// Writes words from the bundled list in English: "จอง class โยคะ" instead of "จองคลาสโยคะ". The model itself writes
+    /// them in Thai, which is what most people expect.
+    public var useDevVocabulary = false
     public var disabledBuiltIn: Set<String> = []
     public var vocabulary: [VocabularyEntry] = []
     public var showsCharacter = true

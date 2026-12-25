@@ -357,6 +357,8 @@ import ZabuSystem
             return await model.engine.listenedWords?.map(\.term)
         }
         await model.loadSpeech()
+        #expect(await terms() == nil)
+        model.update { $0.useDevVocabulary = true }
         #expect(await terms()?.count == model.devVocabulary.count)
         model.update { $0.learn(Correction(heard: "รีดัก", wanted: "Reduxx")) }
         #expect(await terms()?.first == "Reduxx")

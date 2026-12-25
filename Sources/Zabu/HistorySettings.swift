@@ -41,7 +41,7 @@ struct HistorySettings: View {
                 }
             }
             Section {
-                Text(L("เก็บในเครื่องนี้เท่านั้นและไม่รวมใน Time Machine แต่ไม่ได้เข้ารหัสเพิ่ม ข้อความที่พูดใส่ช่องรหัสผ่านไม่ถูกเก็บ ยกเว้นใน terminal และแอปที่ไม่บอกว่าเป็นช่องรหัสผ่าน", "Kept on this Mac only and left out of Time Machine, but without extra encryption. What you say into password fields is not kept, except in terminals and apps that do not mark them as password fields."))
+                Text(L("เก็บในเครื่องนี้เท่านั้นและไม่รวมใน Time Machine แต่ไม่ได้เข้ารหัสเพิ่ม ข้อความที่พูดใส่ช่องรหัสผ่านไม่ถูกเก็บ ยกเว้นในแอปที่ไม่บอกว่าเป็นช่องรหัสผ่าน เช่น Terminal", "Kept on this Mac only and left out of Time Machine, but without extra encryption. What you say into password fields is not kept, except in apps that do not mark them as password fields, such as Terminal."))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

@@ -43,6 +43,13 @@ struct MenuContent: View {
             }
             Divider()
         }
+        Picker(L("คำอังกฤษ", "English words"), selection: Binding(
+            get: { model.settings.useDevVocabulary }, set: { on in model.update { $0.useDevVocabulary = on } })
+        ) {
+            Text(L("ธรรมดา (คลาส)", "Plain (คลาส)")).tag(false)
+            Text(L("อังกฤษปนไทย (class)", "English mixed in (class)")).tag(true)
+        }
+        .pickerStyle(.menu)
         Picker(L("โหมด AI", "AI mode"), selection: Binding(
             get: { model.settings.rewriteMode }, set: { mode in model.update { $0.rewriteMode = mode } })
         ) {

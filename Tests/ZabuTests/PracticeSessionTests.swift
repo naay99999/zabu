@@ -8,6 +8,7 @@ import ZabuCore
 
     private func make(_ kind: PracticeSession.Kind = .again) -> (AppModel, PracticeSession) {
         let model = AppModel(folder: folder)
+        model.update { $0.useDevVocabulary = true }
         let session = PracticeSession(model: model, kind: kind)
         session.isFront = { true }
         model.practice = session
@@ -18,7 +19,7 @@ import ZabuCore
         let receive = try #require(session.receiver())
         receive.take(entry)
     }
-    private let misheard = HistoryEntry(transcript: "สร้างบ้านใหม่แล้ว push ขึ้น GitHub")
+    private let misheard = HistoryEntry(transcript: "จองคล้าซโยคะแล้วดู package ที่คุ้มสุด")
 
     @Test func onlyThePracticePagesReceive() throws {
         defer { cleanUp() }
@@ -29,6 +30,8 @@ import ZabuCore
         #expect(session.page == .hello && receives())
         session.skipPage()
         #expect(session.page == .tryOut && receives())
+        session.skipPage()
+        #expect(session.page == .style && !receives())
         session.skipPage()
         #expect(session.page == .practice && receives())
         session.isFront = { false }
@@ -60,11 +63,11 @@ import ZabuCore
         let (model, session) = make()
         try say(misheard, to: session)
         #expect(session.heard == misheard)
-        #expect(session.result == .misheard([Correction(heard: "บ้าน", wanted: "branch")]))
+        #expect(session.result == .misheard([Correction(heard: "คล้าซ", wanted: "class")]))
         session.learnAndContinue()
-        #expect(model.settings.vocabulary == [VocabularyEntry(term: "branch", aliases: ["บ้าน"])])
+        #expect(model.settings.vocabulary == [VocabularyEntry(term: "class", aliases: ["คล้าซ"])])
         #expect(AppModel(folder: folder).settings.vocabulary == model.settings.vocabulary)
-        #expect(session.learned == [Correction(heard: "บ้าน", wanted: "branch")])
+        #expect(session.learned == [Correction(heard: "คล้าซ", wanted: "class")])
         #expect(session.index == 1 && session.heard == nil && session.result == nil && session.rejected.isEmpty)
         // Stays out of the history.
         #expect(model.history.isEmpty && model.lastEntry == nil)
@@ -74,7 +77,7 @@ import ZabuCore
         defer { cleanUp() }
         let (model, session) = make()
         try say(misheard, to: session)
-        session.rejected = ["บ้าน"]
+        session.rejected = ["คล้าซ"]
         session.learnAndContinue()
         #expect(model.settings.vocabulary.isEmpty && session.learned.isEmpty)
         #expect(session.index == 1 && session.rejected.isEmpty)
@@ -92,12 +95,12 @@ import ZabuCore
     @Test func pagesInOrder() {
         defer { cleanUp() }
         let (_, first) = make(.firstRun)
-        for page in [PracticeSession.Page.hello, .tryOut, .practice] {
+        for page in [PracticeSession.Page.hello, .tryOut, .style, .practice] {
             first.next()
             #expect(first.page == page && first.index == 0)
         }
         for _ in 1..<PracticeSentence.all.count { first.next() }
-        #expect(first.page == .practice && first.index == 5)
+        #expect(first.page == .practice && first.index == PracticeSentence.all.count - 1)
         first.next()
         #expect(first.page == .comfort)
         first.next()
@@ -197,5 +200,16 @@ import ZabuCore
         #expect(session.page == .tryOut)
         session.next()
         #expect(session.page == .summary && session.pageNumber == 3)
+    }
+
+    @Test func plainWritingLeavesOutPractice() {
+        defer { cleanUp() }
+        let (model, session) = make(.firstRun)
+        while session.page != .style { session.skipPage() }
+        #expect(session.pages.count == 8)
+        model.update { $0.useDevVocabulary = false }
+        #expect(session.pages.count == 7)
+        session.next()
+        #expect(session.page == .comfort)
     }
 }

@@ -5,7 +5,7 @@ import ZabuSystem
 
 /// Where somebody is on the way from the checklist to the summary, and what Zabu heard on it.
 @MainActor @Observable final class PracticeSession {
-    enum Page { case checklist, hello, tryOut, practice, comfort, ai, summary }
+    enum Page { case checklist, hello, tryOut, style, practice, comfort, ai, summary }
     enum Kind {
         case firstRun
         /// Opened from the settings: only the sentences.
@@ -15,7 +15,7 @@ import ZabuSystem
 
         var pages: [Page] {
             switch self {
-            case .firstRun: [.checklist, .hello, .tryOut, .practice, .comfort, .ai, .summary]
+            case .firstRun: [.checklist, .hello, .tryOut, .style, .practice, .comfort, .ai, .summary]
             case .again: [.practice, .summary]
             case .howTo: [.hello, .tryOut, .summary]
             }
@@ -52,7 +52,9 @@ import ZabuSystem
         page = kind.pages[0]
     }
 
-    var pageNumber: Int { (kind.pages.firstIndex(of: page) ?? 0) + 1 }
+    /// Practice is about words written in English, so it is left out for people who want them in Thai.
+    var pages: [Page] { kind.pages.filter { $0 != .practice || kind == .again || model.settings.useDevVocabulary } }
+    var pageNumber: Int { (pages.firstIndex(of: page) ?? 0) + 1 }
     var sentence: PracticeSentence { PracticeSentence.all[index] }
     /// Every sentence was read and had its terms right.
     var heardEverything: Bool { right.count == PracticeSentence.all.count }
@@ -113,7 +115,7 @@ import ZabuSystem
 
     func skipPage() {
         forgetHeard()
-        let pages = kind.pages
+        let pages = pages
         if let position = pages.firstIndex(of: page), position + 1 < pages.count { page = pages[position + 1] }
     }
 

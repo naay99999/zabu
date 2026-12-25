@@ -168,7 +168,7 @@ struct PracticePage: View {
         switch result {
         case .correct: Label(L("ตรงเป๊ะ", "Exactly right"), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
         case .otherWords:
-            Label(L("ศัพท์ถูกหมด มีคำอื่นต่างไปนิดหน่อย", "The terms are right. A few other words differ."), systemImage: "checkmark.circle").foregroundStyle(.secondary)
+            Label(L("คำอังกฤษถูกหมด มีคำอื่นต่างไปนิดหน่อย", "The English words are right. A few other words differ."), systemImage: "checkmark.circle").foregroundStyle(.secondary)
         case .tryAgain:
             Label(L("ยังเทียบไม่ได้ ลองอ่านอีกครั้ง", "Zabu could not compare this. Please read it again."), systemImage: "arrow.counterclockwise").foregroundStyle(.secondary)
         case .misheard(let corrections):
@@ -186,9 +186,7 @@ struct PracticePage: View {
     }
 
     private func meaning(_ correction: Correction) -> String {
-        CodeContext.scope(heard: correction.heard, term: correction.wanted) == .aboutCode
-            ? L("เวลาพูดเรื่องโค้ด \"\(correction.heard)\" คือ \(correction.wanted)", "When talking about code, \"\(correction.heard)\" means \(correction.wanted)")
-            : L("\"\(correction.heard)\" คือ \(correction.wanted)", "\"\(correction.heard)\" means \(correction.wanted)")
+        L("\"\(correction.heard)\" คือ \(correction.wanted)", "\"\(correction.heard)\" means \(correction.wanted)")
     }
 
     private func marked(_ text: String, _ result: PracticeResult) -> AttributedString {
@@ -216,6 +214,46 @@ struct PracticePage: View {
                 Button(L("พูดใหม่", "Say it again")) { session.retry() }.keyboardShortcut(isUnclear ? .defaultAction : nil)
                 Button(remembersSomething ? L("จำแล้วไปต่อ", "Remember and continue") : L("ต่อไป", "Next")) { session.learnAndContinue() }
                     .keyboardShortcut(isUnclear ? nil : .defaultAction)
+            }
+        }
+    }
+}
+
+/// Whether words that came from English are written in Thai or in English.
+struct StylePicker: View {
+    let model: AppModel
+
+    var body: some View {
+        Picker(selection: Binding(get: { model.settings.useDevVocabulary }, set: { on in model.update { $0.useDevVocabulary = on } })) {
+            option(L("ธรรมดา", "Plain"), L("จองคลาสโยคะวันเสาร์", "In Thai letters: จองคลาสโยคะวันเสาร์")).tag(false)
+            option(L("อังกฤษปนไทย", "English mixed in"), L("จอง class โยคะวันเสาร์", "In English letters: จอง class โยคะวันเสาร์")).tag(true)
+        } label: {
+            Text(L("คำอังกฤษ", "English words"))
+        }
+        .pickerStyle(.radioGroup)
+    }
+
+    private func option(_ name: String, _ example: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(name)
+            Text(example).foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 3)
+    }
+}
+
+struct StylePage: View {
+    let model: AppModel
+    let session: PracticeSession
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(L("เมื่อพูดว่า \"จองคลาสโยคะวันเสาร์\" อยากได้แบบไหน", "When you say “จองคลาสโยคะวันเสาร์”, what would you like to get?")).font(.headline)
+                .fixedSize(horizontal: false, vertical: true)
+            StylePicker(model: model).labelsHidden()
+            HStack {
+                Spacer()
+                Button(L("ต่อไป", "Next")) { session.next() }.keyboardShortcut(.defaultAction)
             }
         }
     }
@@ -311,7 +349,7 @@ struct SummaryPage: View {
                     ForEach(session.learned, id: \.heard) { Text("\($0.heard) → \(Text($0.wanted).bold())") }
                 }
             }
-            Text(L("ถ้าซาบูฟังผิด แก้คำได้ในประวัติ แล้วซาบูจะจำ ฝึกอีกครั้งได้ในหน้าตั้งค่า แท็บศัพท์", "If Zabu mishears a word, correct it in the history and Zabu remembers it. You can practise again in Settings, Words."))
+            Text(L("ถ้าซาบูฟังผิด แก้คำได้ในประวัติ แล้วซาบูจะจำ", "If Zabu mishears a word, correct it in the history and Zabu remembers it."))
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()

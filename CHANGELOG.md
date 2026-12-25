@@ -6,8 +6,9 @@
 - **Setup:** one step is open at a time, and you can go on while the speech files download. The last page offers to open Zabu at login. "How to use Zabu" in the menu shows the first steps again.
 - **Plain words:** the app talks about speech, rewriting and translation files instead of models. The Models tab is now called Downloads.
 - **Bar:** while you hold the key, it says how to finish.
-- **Practice:** after that you read six sentences aloud, and Zabu learns how your "branch", "push", "merge" and "test" sound to it. You can skip it, and repeat it from Settings, Words.
-- **Ordinary words:** บ้าน or พุธ taught as one of those terms only changes when the talk is about code. This also applies to words you taught before. The correction window warns before an ordinary word would change everywhere.
+- **English words:** two ways to write them, in the menu and the settings. Plain, the new default, keeps "จองคลาสโยคะ". English mixed in writes "จอง class โยคะ". Whoever has used Zabu before keeps English mixed in.
+- **Practice:** with English mixed in, you read five everyday sentences aloud during the setup, and Zabu learns how your "class", "package", "feature", "login" and "error" sound to it. You can skip it, and repeat it from Settings, Words.
+- **Ordinary words:** บ้าน or พุธ taught as branch, push, merge or test only changes when the talk is about code. This also applies to words you taught before. The correction window warns before an ordinary word would change everywhere.
 
 ## 0.1.0 (pre-release, 2026-12-24)
 
