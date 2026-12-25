@@ -1,4 +1,4 @@
-torch==2.8.0
+torch==2.13.0
 nemo_toolkit[asr]==3.1.0
 coremltools==9.0
 numpy==2.5.5
